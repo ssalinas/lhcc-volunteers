@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { idSchema } from './common.js';
+import { availabilityStatusEnum, idSchema } from './common.js';
 
 export const volunteerRoleSchema = z.object({
   id: idSchema,
@@ -30,5 +30,7 @@ export const eligibleCandidateSchema = z.object({
   alreadyUsedInOccurrence: z.boolean(),
   available: z.boolean(),
   recentlyServedSameEvent: z.boolean(),
+  /** Three-way answer for the occurrence's date (`available` above is just "=== 'available'"). */
+  availabilityStatus: availabilityStatusEnum.nullable().optional(),
 });
 export type EligibleCandidate = z.infer<typeof eligibleCandidateSchema>;

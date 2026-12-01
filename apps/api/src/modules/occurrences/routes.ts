@@ -5,12 +5,15 @@ import {
   createVolunteerRoleSchema,
   dateRangeQuerySchema,
   idSchema,
+  scheduleGridSchema,
   updateOccurrenceSchema,
 } from '@lhcc/shared';
 import { requireAdmin, requireAuth } from '../../auth/plugin.js';
 import * as occurrencesService from './service.js';
 import { getFairnessRankedCandidates } from '../scheduling/fairness.js';
 import { autoScheduleOccurrence } from '../scheduling/autoSchedule.js';
+import { getScheduleGrid, loadAvailabilityLookup } from '../scheduling/scheduleGrid.js';
+import { toAppDateKey } from '../../lib/dates.js';
 import { db } from '../../db/client.js';
 import { volunteerRoles } from '../../db/schema/core.schema.js';
 import { eq } from 'drizzle-orm';
@@ -145,10 +148,30 @@ export const occurrencesRoutes: FastifyPluginAsyncZod = async (app) => {
       if (!role || role.eventOccurrenceId !== request.params.id) throw new NotFoundError('Role not found');
       const occurrence = await occurrencesService.getOccurrence(request.params.id);
       const candidates = await getFairnessRankedCandidates(role.teamId, occurrence.id, occurrence.startAt, occurrence.eventId);
+      const answerFor = await loadAvailabilityLookup(candidates.map((c) => c.userId));
+      const date = toAppDateKey(occurrence.startAt);
       return candidates.map((c) => ({
         ...c,
         lastServedAt: c.lastServedAt ? c.lastServedAt.toISOString() : null,
+        availabilityStatus: answerFor(c.userId, date),
       }));
+    },
+  );
+
+  // Batch Schedule spreadsheet (one event, dates × roles). Admin-only: it shows everyone's
+  // availability answers.
+  app.get(
+    '/api/admin/schedule-grid',
+    {
+      schema: {
+        querystring: z.object({ eventId: idSchema, from: z.string().datetime(), to: z.string().datetime() }),
+        response: { 200: scheduleGridSchema },
+      },
+    },
+    async (request) => {
+      await requireAdmin(request);
+      const { eventId, from, to } = request.query;
+      return getScheduleGrid(eventId, new Date(from), new Date(to));
     },
   );
 

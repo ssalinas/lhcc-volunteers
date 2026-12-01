@@ -84,11 +84,8 @@ frontend hook together.
   for the same kind of admin visibility. There's deliberately no separate "batch" auto-schedule
   endpoint — the frontend instead loops the existing `POST /api/occurrences/:id/auto-schedule`
   once per selected occurrence id (`useAutoScheduleSelected`), the same way
-  `POST /api/schedule/notify` already takes an explicit `occurrenceIds` list — both are driven by
-  an identical "check off occurrences, grouped by event" selection model (see
-  `components/OccurrencePicker.tsx` below) instead of one respecting a checkbox selection and the
-  other operating on a whole date range regardless of which boxes are checked (a real bug fixed
-  once already). Sequential, not parallel: `autoScheduleOccurrence`'s fairness ranking re-queries
+  `POST /api/schedule/notify` already takes an explicit `occurrenceIds` list (the Batch Schedule
+  spreadsheet passes exactly the occurrences it's showing; see below). Sequential, not parallel: `autoScheduleOccurrence`'s fairness ranking re-queries
   the DB each call, so it already sees assignments made earlier in the same run.
 - `db/schema/auth.schema.ts` — hand-written to match what `@better-auth/cli generate` would produce
   (user/session/account/verification), extended with better-auth's `additionalFields` (`role`,
@@ -254,13 +251,24 @@ from an explicit `status: 'unavailable'`.
   a direct link). The Calendar doesn't navigate to either — it opens a popup (`OccurrencePopup`) with
   the same read-only roster (`components/OccurrenceRoster.tsx`, shared with `/occurrences/:id`)
   and admins get an "Edit assignments" link from there.
+  `/admin/schedule` (`BatchSchedule.tsx`) is a spreadsheet for **one recurring event** at a time:
+  dates across, one row per role *slot* down (a 2-person "Greeter" role is rows "Greeter #1/#2",
+  so each cell holds one volunteer), fed by `GET /api/admin/schedule-grid`
+  (`scheduling/scheduleGrid.ts` — every non-canceled occurrence in range, roles with their
+  template `sortOrder` for row order, non-declined assignees with their own availability answer
+  for that date). Clicking a cell opens a picker grouped by availability (from
+  `eligible-candidates`, which now also returns a three-way `availabilityStatus`); picking saves
+  immediately, replacing whoever was in the slot (delete-then-create, with the old person
+  restored if the create fails), with Undo. Undo runs from a toast after the picker has
+  unmounted, so its steps use `mutateAsync` — `mutate(..., { onSuccess })` callbacks are skipped
+  after unmount. "Auto-schedule empty slots" runs `useAutoScheduleSelected` over every date shown
+  (optional role-name checklist) and, as always, only fills empty slots. One-time events in the
+  range are just linked below the grid. The grid query is keyed under `['occurrences', ...]` so
+  every assignment/auto-schedule mutation's existing invalidation refreshes it.
   `components/OccurrencePicker.tsx` factors out "pick a date range, then check off occurrences
   grouped by event (with a 'Select all' per group)" into `useOccurrencePicker()` +
-  `<DateRangeFields>` + `<OccurrenceGroupList>`, shared by two pages that both need exactly this:
-  `/admin/schedule` (`BatchSchedule.tsx` — "Auto-schedule selected", optionally scoped to specific
-  role names via a checklist in the confirm modal, computed as the union of role names across
-  everything selected) and `/admin/reminders`'s "Custom schedule notification" section (`POST
-  /api/schedule/notify`, same `useOccurrencePicker` instance pattern, its own separate state).
+  `<DateRangeFields>` + `<OccurrenceGroupList>`, now used only by `/admin/reminders`'s "Custom
+  schedule notification" section (`POST /api/schedule/notify`).
   Every bulk email-sending action in the app lives on `/admin/reminders` (`Reminders.tsx`) — the per-person welcome email on the Users page is the deliberate exception — nothing
   outside that page calls `useSendAvailabilityRemindersNow`/`useSendScheduleNotifications` — and
   every one of them is gated by a confirm `Modal` before sending, never a bare button. Three
