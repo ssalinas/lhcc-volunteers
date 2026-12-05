@@ -23,6 +23,7 @@ import type {
   RespondPage,
   RunAvailabilityRemindersNowResult,
   RunBackupResult,
+  ScheduleGrid,
   ScheduleNotificationResult,
   SendWelcomeEmailResult,
   TeamMember,
@@ -363,6 +364,21 @@ export function useDeleteOccurrenceRole() {
     mutationFn: ({ occurrenceId, roleId }: { occurrenceId: string; roleId: string }) =>
       api.delete<{ removedAssignments: number }>(`/api/occurrences/${occurrenceId}/roles/${roleId}`),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['occurrences'] }),
+  });
+}
+
+/**
+ * Batch Schedule spreadsheet data. Keyed under ['occurrences', ...] on purpose: every assign /
+ * remove / auto-schedule mutation already invalidates ['occurrences'], so the grid refreshes for free.
+ */
+export function useScheduleGrid(eventId: string | undefined, from: string, to: string) {
+  return useQuery({
+    queryKey: ['occurrences', 'schedule-grid', eventId, from, to],
+    queryFn: () =>
+      api.get<ScheduleGrid>(
+        `/api/admin/schedule-grid?eventId=${eventId}&from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,
+      ),
+    enabled: !!eventId,
   });
 }
 
