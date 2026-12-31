@@ -62,7 +62,7 @@ export default function AdminUsers() {
       <h1>Users</h1>
       <p>
         Add someone here, then click <strong>Send welcome email</strong> — it explains the app and gives them a button
-        to answer which dates they can serve. Nobody needs a password: they sign in by typing their email and tapping
+        to answer which dates they’re available. Nobody needs a password: they sign in by typing their email and tapping
         the link we email them. (A temporary password is optional, for anyone who prefers one.) Anyone who signs in
         with Google without being added here first starts out inactive — check "Active" for them below.
       </p>
@@ -205,7 +205,7 @@ function SendWelcomeModal({ user, onClose }: { user: UserSummary; onClose: () =>
     <Modal title="Send welcome email?" onClose={onClose}>
       <p style={{ marginTop: 0 }}>
         Email <strong>{user.name}</strong> ({user.email}) a welcome message that explains the volunteer app, with a
-        button to tell us which dates they can serve and simple no-password sign-in steps.
+        button to tell us which dates they’re available and simple no-password sign-in steps.
       </p>
       {user.welcomeEmailSentAt && (
         <p style={{ color: '#9a6b00', fontSize: '0.9rem' }}>

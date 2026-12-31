@@ -30,7 +30,7 @@ interface Recipient {
 }
 
 /**
- * Full roster for each date, a "You're serving" callout up top for anyone assigned, and a
+ * Full roster for each date, a "You're on the schedule" callout up top for anyone assigned, and a
  * personal login-free link (lib/responseTokens.ts) to see their own schedule and answer for
  * upcoming dates — most volunteers never sign in, so the email itself has to be enough.
  */
@@ -50,7 +50,7 @@ async function renderScheduleEmail(recipient: Recipient) {
   );
 
   const servingHtml = mine.length
-    ? `<div style="margin:0 0 20px;padding:14px 16px;background:#e3f5ec;border-radius:8px"><div style="font-weight:bold;color:${emailColors.success};margin-bottom:6px">You're scheduled to serve:</div>${mine
+    ? `<div style="margin:0 0 20px;padding:14px 16px;background:#e3f5ec;border-radius:8px"><div style="font-weight:bold;color:${emailColors.success};margin-bottom:6px">You're on the schedule:</div>${mine
         .map(
           ({ o, roleName }) =>
             `<div style="margin:4px 0"><strong>${escapeHtml(roleName)}</strong> — ${escapeHtml(o.eventName)}, ${escapeHtml(when(o.startAt))}</div>`,
@@ -77,7 +77,7 @@ async function renderScheduleEmail(recipient: Recipient) {
   const html = emailLayout(
     `<p style="margin:0 0 12px">Hi ${escapeHtml(firstName)},</p>` +
       servingHtml +
-      `<p style="margin:0 0 4px">Here's who's serving:</p>` +
+      `<p style="margin:0 0 4px">Here's who's on the schedule:</p>` +
       rosterHtml +
       `<div style="margin:18px 0 6px;padding-top:14px;border-top:1px solid ${emailColors.border}">${emailButton(myLink, 'See my schedule & availability', 'primary')}</div>` +
       `<p style="margin:6px 0 0;font-size:14px;color:${emailColors.muted}">That button is just for you — no password needed — and works for 30 days. For the full app, <a href="${escapeHtml(loginLink)}" style="color:${emailColors.primary}">sign in here</a>.</p>`,
@@ -88,13 +88,13 @@ async function renderScheduleEmail(recipient: Recipient) {
     '',
     ...(mine.length
       ? [
-          "You're scheduled to serve:",
+          "You're on the schedule:",
           ...mine.map(({ o, roleName }) => `  ${roleName} — ${o.eventName}, ${when(o.startAt)}`),
           "Can't make it? Please reply to this email or call the church office.",
           '',
         ]
       : []),
-    "Here's who's serving:",
+    "Here's who's on the schedule:",
     '',
     ...sorted.flatMap((o) => [
       `${o.eventName} — ${when(o.startAt)}${o.location ? ` @ ${o.location}` : ''}`,

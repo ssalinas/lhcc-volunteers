@@ -167,8 +167,8 @@ frontend hook together.
   occurrence whose `event.active` is `false` — an archived/inactive event's occurrences must never
   generate a reminder, even if the volunteer's team is still otherwise involved in it.
 - `modules/respond` + `lib/responseTokens.ts` — **public, no-session** endpoints
-  (`/api/respond/:token[/dates/:date]`) behind the per-date "I can serve / Can't make it" buttons
-  in availability-reminder emails, landing on the public `/respond` SPA page. Every email mints a
+  (`/api/respond/:token[/dates/:date]`) behind the answer buttons
+  ("available on all of these" / "Choose which dates") in availability-reminder emails, landing on the public `/respond` SPA page. Every email mints a
   fresh random token (only its SHA-256 is stored in `availability_response_tokens`, 30-day TTL,
   pruned by the reminder job); a token can read/write only that one user's availability and
   nothing else, and resolves to nothing for an inactive user. The email buttons carry the answer

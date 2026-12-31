@@ -24,9 +24,9 @@ export async function sendWelcomeEmail(userId: string): Promise<Date> {
 
   const html = emailLayout(
     `<p style="margin:0 0 12px">Hi ${escapeHtml(firstName)},</p>` +
-      `<p style="margin:0 0 12px">Longwood Hills uses a simple website to plan who serves each week — greeters, ushers, music and more. You've been added as a volunteer.</p>` +
-      `<p style="margin:0 0 8px"><strong>The one thing we need from you:</strong> let us know which dates you can serve. Tap the button below — no password needed.</p>` +
-      `<div style="margin:12px 0 20px">${emailButton(availabilityLink, 'Tell us when you can serve', 'success')}</div>` +
+      `<p style="margin:0 0 12px">Longwood Hills uses a simple website to plan who helps each week — greeters, ushers, music and more. You've been added as a volunteer.</p>` +
+      `<p style="margin:0 0 8px"><strong>The one thing we need from you:</strong> let us know which dates you’ll be in church and available. Tap the button below — no password needed.</p>` +
+      `<div style="margin:12px 0 20px">${emailButton(availabilityLink, 'Tell us when you’re available', 'success')}</div>` +
       `<p style="margin:0 0 8px"><strong>To see your schedule any time:</strong></p>` +
       `<ol style="margin:0 0 12px;padding-left:22px"><li>Go to <a href="${escapeHtml(appUrl('/login'))}" style="color:${emailColors.primary}">${escapeHtml(appUrl('/login'))}</a></li><li>Type your email address: <strong>${escapeHtml(u.email)}</strong></li><li>Tap <strong>“Email me a sign-in link”</strong>, then open the email we send you and tap the button in it.</li></ol>` +
       `<p style="margin:0 0 12px">No password to remember. Once you're signed in, you'll stay signed in on that device.</p>` +
@@ -37,9 +37,9 @@ export async function sendWelcomeEmail(userId: string): Promise<Date> {
   const text = [
     `Hi ${firstName},`,
     '',
-    "Longwood Hills uses a simple website to plan who serves each week. You've been added as a volunteer.",
+    "Longwood Hills uses a simple website to plan who helps each week. You've been added as a volunteer.",
     '',
-    'Please tell us which dates you can serve (no password needed):',
+    'Please tell us which dates you’ll be in church and available (no password needed):',
     availabilityLink,
     '',
     'To see your schedule any time:',

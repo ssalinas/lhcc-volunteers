@@ -80,7 +80,7 @@ export default function Respond() {
               <div className="card" style={{ ...styles.bigCard, border: '2px solid var(--color-primary)' }}>
                 <h1 style={{ marginTop: 0, fontSize: '1.5rem' }}>Hi {data.firstName}, please confirm:</h1>
                 <p style={{ ...styles.bigText, fontWeight: 700 }}>
-                  {pendingStatus === 'available' ? '✓ I can serve on' : '✗ I can’t make it on'}
+                  {pendingStatus === 'available' ? '✓ I’m available on' : '✗ I’m not available on'}
                 </p>
                 <ul style={{ ...styles.bigText, margin: '0 0 1.25rem', paddingLeft: '1.25rem' }}>
                   {pendingDates.map((d) => (
@@ -120,7 +120,7 @@ export default function Respond() {
 
             {data.assignments.length > 0 && (
               <div className="card" style={{ ...styles.bigCard, background: 'var(--color-success-light)', boxShadow: 'none' }}>
-                <h2 style={{ marginTop: 0, fontSize: '1.25rem', color: 'var(--color-success)' }}>You’re scheduled to serve</h2>
+                <h2 style={{ marginTop: 0, fontSize: '1.25rem', color: 'var(--color-success)' }}>You’re on the schedule</h2>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
                   {data.assignments.map((a) => (
                     <div key={`${a.occurrenceId}-${a.roleName}`} style={styles.bigText}>
@@ -138,7 +138,7 @@ export default function Respond() {
               </div>
             )}
 
-            <h2 style={{ fontSize: '1.25rem', marginBottom: '0.25rem' }}>When can you serve?</h2>
+            <h2 style={{ fontSize: '1.25rem', marginBottom: '0.25rem' }}>When will you be in church?</h2>
             <p style={{ ...styles.bigText, marginTop: 0 }}>Tap your answer for each date. It saves right away.</p>
 
             {data.dates.length === 0 && <p style={styles.bigText}>There are no upcoming dates that need an answer from you.</p>}
@@ -161,14 +161,14 @@ export default function Respond() {
                       color="var(--color-success)"
                       onClick={() => answer(d.date, 'available', d.status)}
                     >
-                      ✓ I can serve
+                      ✓ I’m available
                     </AnswerButton>
                     <AnswerButton
                       active={d.status === 'unavailable'}
                       color="var(--color-danger)"
                       onClick={() => answer(d.date, 'unavailable', d.status)}
                     >
-                      ✗ Can’t make it
+                      ✗ Not available
                     </AnswerButton>
                   </div>
                 </div>
