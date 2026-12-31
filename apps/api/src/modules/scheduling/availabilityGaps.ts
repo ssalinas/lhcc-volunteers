@@ -1,3 +1,4 @@
+import { mergeTags } from '@lhcc/shared';
 import { and, eq, gte, lt } from 'drizzle-orm';
 import { db } from '../../db/client.js';
 import { eventOccurrences, teams, teamMemberships, availability } from '../../db/schema/core.schema.js';
@@ -90,11 +91,12 @@ export async function getAvailabilityGrid(from: Date, to: Date) {
   ]);
 
   const live = occurrences.filter((o) => o.status !== 'canceled' && o.event.active);
-  const dateEntries = new Map<string, { date: string; eventNames: string[]; teamIds: Set<string> }>();
+  const dateEntries = new Map<string, { date: string; eventNames: string[]; tags: string[]; teamIds: Set<string> }>();
   for (const o of live) {
     const date = toAppDateKey(o.startAt);
-    const entry = dateEntries.get(date) ?? { date, eventNames: [], teamIds: new Set<string>() };
+    const entry = dateEntries.get(date) ?? { date, eventNames: [], tags: [], teamIds: new Set<string>() };
     if (!entry.eventNames.includes(o.event.name)) entry.eventNames.push(o.event.name);
+    entry.tags = mergeTags(entry.tags, o.event.tags, o.tags);
     for (const r of o.roles) entry.teamIds.add(r.teamId);
     dateEntries.set(date, entry);
   }
@@ -102,7 +104,7 @@ export async function getAvailabilityGrid(from: Date, to: Date) {
   const systemTeamIds = systemTeams.map((t) => t.id);
 
   return {
-    dates: dates.map(({ date, eventNames }) => ({ date, eventNames })),
+    dates: dates.map(({ date, eventNames, tags }) => ({ date, eventNames, tags })),
     users: activeUsers.map((u) => {
       const myTeams = new Set([...memberships.filter((m) => m.userId === u.id).map((m) => m.teamId), ...systemTeamIds]);
       const mine = rows.filter((a) => a.userId === u.id);

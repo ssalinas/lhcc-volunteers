@@ -16,6 +16,7 @@ export const respondAssignmentSchema = z.object({
   roleName: z.string(),
   startAt: z.string().datetime(),
   location: z.string().nullable(),
+  tags: z.array(z.string()),
 });
 export type RespondAssignment = z.infer<typeof respondAssignmentSchema>;
 
@@ -31,7 +32,7 @@ export type RespondPage = z.infer<typeof respondPageSchema>;
 // ---------- Admin "who hasn't responded" grid ----------
 
 export const availabilityGridSchema = z.object({
-  dates: z.array(z.object({ date: z.string().date(), eventNames: z.array(z.string()) })),
+  dates: z.array(z.object({ date: z.string().date(), eventNames: z.array(z.string()), tags: z.array(z.string()) })),
   users: z.array(
     z.object({
       userId: idSchema,

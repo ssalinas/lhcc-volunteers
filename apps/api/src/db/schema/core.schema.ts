@@ -46,6 +46,8 @@ export const events = sqliteTable('events', {
   name: text('name').notNull(),
   description: text('description'),
   location: text('location'),
+  // Event-wide tags; event_occurrences.tags holds the ones for a single date.
+  tags: text('tags', { mode: 'json' }).$type<string[]>().notNull().default(sql`'[]'`),
   defaultStartTime: text('default_start_time').notNull(), // "HH:mm"
   defaultDurationMinutes: integer('default_duration_minutes').notNull().default(60),
   timezone: text('timezone').notNull().default('America/New_York'),
@@ -93,6 +95,7 @@ export const eventOccurrences = sqliteTable(
       .default('scheduled'),
     locationOverride: text('location_override'),
     notes: text('notes'),
+    tags: text('tags', { mode: 'json' }).$type<string[]>().notNull().default(sql`'[]'`),
     createdAt: integer('created_at', { mode: 'timestamp' })
       .notNull()
       .default(sql`(unixepoch())`),

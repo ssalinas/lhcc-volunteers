@@ -35,12 +35,13 @@ export async function getScheduleGrid(eventId: string, from: Date, to: Date) {
   const answerFor = await loadAvailabilityLookup(userIds);
 
   return {
-    event: { id: event.id, name: event.name },
+    event: { id: event.id, name: event.name, tags: event.tags },
     occurrences: live.map((o) => {
       const date = toAppDateKey(o.startAt);
       return {
         id: o.id,
         startAt: o.startAt.toISOString(),
+        dateTags: o.tags,
         roles: o.roles.map((r) => ({
           id: r.id,
           name: r.name,

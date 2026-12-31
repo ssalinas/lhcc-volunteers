@@ -21,6 +21,7 @@ function toEventDto(e: {
   name: string;
   description: string | null;
   location: string | null;
+  tags: string[];
   defaultStartTime: string;
   defaultDurationMinutes: number;
   timezone: string;
@@ -39,6 +40,7 @@ function toEventDto(e: {
     name: e.name,
     description: e.description,
     location: e.location,
+    tags: e.tags,
     defaultStartTime: e.defaultStartTime,
     defaultDurationMinutes: e.defaultDurationMinutes,
     timezone: e.timezone,
@@ -59,6 +61,12 @@ export const eventsRoutes: FastifyPluginAsyncZod = async (app) => {
     await requireAdmin(request);
     const evts = await eventsService.listEvents();
     return evts.map((e) => toEventDto(e));
+  });
+
+  // Every tag already in use, so admins can reuse a spelling instead of inventing a second one.
+  app.get('/api/admin/tags', async (request) => {
+    await requireAdmin(request);
+    return eventsService.listTags();
   });
 
   app.get('/api/events/:id', { schema: { params: z.object({ id: idSchema }) } }, async (request) => {

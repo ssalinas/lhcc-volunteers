@@ -1,4 +1,5 @@
 import { eq, and, gte, lte } from 'drizzle-orm';
+import { mergeTags } from '@lhcc/shared';
 import type { CreateVolunteerRoleInput, UpdateOccurrenceInput } from '@lhcc/shared';
 import { db } from '../../db/client.js';
 import { eventOccurrences, volunteerRoles } from '../../db/schema/core.schema.js';
@@ -42,6 +43,7 @@ export async function listOccurrences(from: Date, to: Date, currentUserId?: stri
       filledSlots,
       teamNames,
       roleNames,
+      tags: mergeTags(o.event.tags, o.tags),
     };
   });
 }
@@ -64,6 +66,7 @@ export async function updateOccurrence(id: string, input: UpdateOccurrenceInput)
   if (input.status !== undefined) patch.status = input.status;
   if (input.locationOverride !== undefined) patch.locationOverride = input.locationOverride;
   if (input.notes !== undefined) patch.notes = input.notes;
+  if (input.tags !== undefined) patch.tags = input.tags;
   if (input.startAt !== undefined) patch.startAt = new Date(input.startAt);
   if (input.endAt !== undefined) patch.endAt = new Date(input.endAt);
   await db.update(eventOccurrences).set(patch).where(eq(eventOccurrences.id, id));

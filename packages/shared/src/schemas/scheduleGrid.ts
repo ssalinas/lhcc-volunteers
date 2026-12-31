@@ -28,11 +28,12 @@ export const scheduleGridRoleSchema = z.object({
 export type ScheduleGridRole = z.infer<typeof scheduleGridRoleSchema>;
 
 export const scheduleGridSchema = z.object({
-  event: z.object({ id: idSchema, name: z.string() }),
+  event: z.object({ id: idSchema, name: z.string(), tags: z.array(z.string()) }),
   occurrences: z.array(
     z.object({
       id: idSchema,
       startAt: z.string().datetime(),
+      dateTags: z.array(z.string()),
       roles: z.array(scheduleGridRoleSchema),
     }),
   ),

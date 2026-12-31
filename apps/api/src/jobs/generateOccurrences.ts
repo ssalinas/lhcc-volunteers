@@ -5,7 +5,7 @@ import { eq, and, gt } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { events, eventOccurrences, eventRoleTemplates, volunteerRoles } from '../db/schema/core.schema.js';
 import { newId } from '../lib/ids.js';
-import { toUtcDateOnly, combineDateAndTimeInZone } from '../lib/dates.js';
+import { toUtcDateOnly, combineDateAndTimeInZone, toAppDateKey } from '../lib/dates.js';
 import { env } from '../config/env.js';
 
 type EventRow = typeof events.$inferSelect;
@@ -96,14 +96,29 @@ export async function regenerateOccurrencesForEvent(eventRow: EventRow): Promise
   });
 
   let removed = 0;
+  // A time change replaces a date's row; remember its tags so the replacement keeps them.
+  const removedTags = new Map<string, string[]>();
   for (const occurrence of futureOccurrences) {
     const hasAssignments = occurrence.roles.some((r) => r.assignments.length > 0);
     if (!hasAssignments && !validStartTimes.has(occurrence.startAt.getTime())) {
       await db.delete(eventOccurrences).where(eq(eventOccurrences.id, occurrence.id));
       removed++;
+      if (occurrence.tags.length > 0) removedTags.set(toAppDateKey(occurrence.startAt), occurrence.tags);
     }
   }
 
   const { created } = await generateOccurrencesForEvent(eventRow);
+
+  if (removedTags.size > 0) {
+    const current = await db.query.eventOccurrences.findMany({
+      where: and(eq(eventOccurrences.eventId, eventRow.id), gt(eventOccurrences.startAt, new Date())),
+    });
+    for (const occurrence of current) {
+      const tags = removedTags.get(toAppDateKey(occurrence.startAt));
+      if (tags && occurrence.tags.length === 0) {
+        await db.update(eventOccurrences).set({ tags }).where(eq(eventOccurrences.id, occurrence.id));
+      }
+    }
+  }
   return { created, removed };
 }

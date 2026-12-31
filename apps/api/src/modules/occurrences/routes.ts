@@ -5,6 +5,7 @@ import {
   createVolunteerRoleSchema,
   dateRangeQuerySchema,
   idSchema,
+  mergeTags,
   scheduleGridSchema,
   updateOccurrenceSchema,
 } from '@lhcc/shared';
@@ -89,6 +90,9 @@ export const occurrencesRoutes: FastifyPluginAsyncZod = async (app) => {
         filledSlots,
         teamNames,
         roleNames,
+        tags: mergeTags(occurrence.event.tags, occurrence.tags),
+        eventTags: occurrence.event.tags,
+        dateTags: occurrence.tags,
         roles: occurrence.roles.map((r) => ({
           id: r.id,
           eventOccurrenceId: r.eventOccurrenceId,

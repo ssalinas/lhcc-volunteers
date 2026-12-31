@@ -1,3 +1,4 @@
+import { mergeTags } from '@lhcc/shared';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { addDays } from 'date-fns';
@@ -41,6 +42,7 @@ export const respondRoutes: FastifyPluginAsyncZod = async (app) => {
       .map((a) => ({
         occurrenceId: a.volunteerRole.occurrence.id,
         eventName: a.volunteerRole.occurrence.event.name,
+        tags: mergeTags(a.volunteerRole.occurrence.event.tags, a.volunteerRole.occurrence.tags),
         roleName: a.volunteerRole.name,
         startAt: a.volunteerRole.occurrence.startAt.toISOString(),
         location: a.volunteerRole.occurrence.locationOverride ?? a.volunteerRole.occurrence.event.location,

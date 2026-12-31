@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { addWeeks, format } from 'date-fns';
+import { TagList } from '../../components/Tags.js';
 import { useAdminEvents, useArchiveEvent, useOccurrences } from '../../api/hooks.js';
 
 const UPCOMING_WEEKS = 8;
@@ -49,7 +50,8 @@ export default function AdminEvents() {
               >
                 <span>
                   <strong>{o.eventName}</strong>{' '}
-                  <span style={{ color: 'var(--color-text-muted)', fontSize: '0.85rem' }}>{format(new Date(o.startAt), 'EEE, MMM d · p')}</span>
+                  <span style={{ color: 'var(--color-text-muted)', fontSize: '0.85rem' }}>{format(new Date(o.startAt), 'EEE, MMM d · p')}</span>{' '}
+                  <TagList tags={o.tags} />
                 </span>
                 <span className={`badge ${o.totalSlots === 0 ? 'badge-neutral' : fullyStaffed ? 'badge-success' : 'badge-warning'}`}>
                   {o.totalSlots === 0 ? 'No roles' : fullyStaffed ? 'Fully staffed' : `Needs volunteers (${o.filledSlots}/${o.totalSlots})`}
@@ -75,7 +77,9 @@ export default function AdminEvents() {
           {events?.map((e) => (
             <div key={e.id} className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div>
-                <div style={{ fontWeight: 600 }}>{e.name}</div>
+                <div style={{ fontWeight: 600 }}>
+                  {e.name} <TagList tags={e.tags} />
+                </div>
                 <div style={{ color: 'var(--color-text-muted)', fontSize: '0.85rem' }}>
                   {e.isRecurring ? `Recurring · ${e.rrule}` : 'One-off'} · {e.defaultStartTime} · {e.location ?? 'No location set'}
                 </div>
