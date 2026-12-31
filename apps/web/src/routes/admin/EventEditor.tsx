@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { addDays, format } from 'date-fns';
 import type { CreateEventRoleTemplateInput } from '@lhcc/shared';
 import { Modal } from '../../components/Modal.js';
+import { TagEditor, TagList } from '../../components/Tags.js';
 import { useToast } from '../../components/Toast.js';
 import { useUnsavedChangesWarning } from '../../components/useUnsavedChangesWarning.js';
 import { useOccurrences, useTeams } from '../../api/hooks.js';
@@ -52,6 +53,7 @@ export default function AdminEventEditor() {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [location, setLocation] = useState('');
+  const [tags, setTags] = useState<string[]>([]);
   const [defaultStartTime, setDefaultStartTime] = useState('09:00');
   const [defaultDurationMinutes, setDefaultDurationMinutes] = useState(60);
   const [timezone, setTimezone] = useState('America/New_York');
@@ -72,6 +74,7 @@ export default function AdminEventEditor() {
     setName(existingEvent.name);
     setDescription(existingEvent.description ?? '');
     setLocation(existingEvent.location ?? '');
+    setTags(existingEvent.tags);
     setDefaultStartTime(existingEvent.defaultStartTime);
     setDefaultDurationMinutes(existingEvent.defaultDurationMinutes);
     setTimezone(existingEvent.timezone);
@@ -91,13 +94,14 @@ export default function AdminEventEditor() {
       (name !== existingEvent.name ||
         description !== (existingEvent.description ?? '') ||
         location !== (existingEvent.location ?? '') ||
+        JSON.stringify(tags) !== JSON.stringify(existingEvent.tags) ||
         defaultStartTime !== existingEvent.defaultStartTime ||
         defaultDurationMinutes !== existingEvent.defaultDurationMinutes ||
         timezone !== existingEvent.timezone ||
         recurrenceEndDate !== (existingEvent.recurrenceEndDate ?? '') ||
         roles.length > 0 ||
         removedTemplateIds.size > 0)
-    : !!name || !!description || !!location || roles.length > 0;
+    : !!name || !!description || !!location || tags.length > 0 || roles.length > 0;
 
   useUnsavedChangesWarning(dirty && !saving);
 
@@ -146,7 +150,7 @@ export default function AdminEventEditor() {
     try {
       await updateEvent.mutateAsync({
         id: eventId,
-        input: { name, description, location, defaultStartTime, defaultDurationMinutes, timezone, recurrenceEndDate: recurrenceEndDate || null },
+        input: { name, description, location, tags, defaultStartTime, defaultDurationMinutes, timezone, recurrenceEndDate: recurrenceEndDate || null },
       });
       for (const templateId of removedTemplateIds) {
         await deleteRoleTemplate.mutateAsync({ eventId, templateId });
@@ -171,7 +175,7 @@ export default function AdminEventEditor() {
   function handleConfirmCreate() {
     setError(null);
     const cleanRoles = roles.map((r) => ({ ...r, name: r.name.trim() }));
-    const base = { name, description, location, defaultStartTime, defaultDurationMinutes, timezone };
+    const base = { name, description, location, tags, defaultStartTime, defaultDurationMinutes, timezone };
     const payload = isRecurring
       ? {
           ...base,
@@ -218,6 +222,15 @@ export default function AdminEventEditor() {
         <Field label="Location">
           <input value={location} onChange={(e) => setLocation(e.target.value)} />
         </Field>
+
+        <div>
+          <h3 style={{ marginBottom: '0.25rem' }}>Tags</h3>
+          <p style={{ margin: '0 0 0.6rem', fontSize: '0.85rem', color: 'var(--color-text-muted)' }}>
+            Extra things to know about <strong>every date</strong>, like "Communion". Everyone can see them.
+            {isRecurring && ' For something that only happens some weeks, add it to that date instead.'}
+          </p>
+          <TagEditor tags={tags} onChange={setTags} />
+        </div>
 
         <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
           <Field label="Start time">
@@ -413,7 +426,7 @@ function UpcomingDates({ eventId }: { eventId: string }) {
     <div style={{ marginTop: '2rem', maxWidth: 640 }}>
       <h3 style={{ marginBottom: '0.25rem' }}>Upcoming dates</h3>
       <p style={{ margin: '0 0 0.75rem', fontSize: '0.85rem', color: 'var(--color-text-muted)' }}>
-        Click a date to assign volunteers or add a one-off role just for that day.
+        Click a date to assign volunteers, or to add a role or tag just for that day.
       </p>
       {upcoming.length === 0 && <p style={{ color: 'var(--color-text-faint)' }}>No upcoming dates.</p>}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
@@ -424,7 +437,9 @@ function UpcomingDates({ eventId }: { eventId: string }) {
             className="card"
             style={{ display: 'flex', justifyContent: 'space-between', padding: '0.6rem 1rem', textDecoration: 'none', color: 'inherit' }}
           >
-            <span style={{ fontWeight: 600 }}>{format(new Date(o.startAt), 'EEE, MMM d · p')}</span>
+            <span style={{ fontWeight: 600 }}>
+              {format(new Date(o.startAt), 'EEE, MMM d · p')} <TagList tags={o.tags} />
+            </span>
             <span className={`badge ${o.totalSlots > 0 && o.filledSlots >= o.totalSlots ? 'badge-success' : 'badge-warning'}`}>
               {o.filledSlots}/{o.totalSlots} filled →
             </span>

@@ -54,9 +54,10 @@ export default function AdminAvailabilityGrid() {
                   Volunteer
                 </th>
                 {data.dates.map((d) => (
-                  <th key={d.date} style={thStyle} title={d.eventNames.join(', ')}>
+                  <th key={d.date} style={thStyle} title={[d.eventNames.join(', '), d.tags.join(', ')].filter(Boolean).join(' — ')}>
                     <div>{format(new Date(`${d.date}T12:00:00`), 'EEE')}</div>
                     <div style={{ whiteSpace: 'nowrap' }}>{format(new Date(`${d.date}T12:00:00`), 'MMM d')}</div>
+                    {d.tags.length > 0 && <span className="tag">{d.tags.length === 1 ? '1 tag' : `${d.tags.length} tags`}</span>}
                   </th>
                 ))}
               </tr>

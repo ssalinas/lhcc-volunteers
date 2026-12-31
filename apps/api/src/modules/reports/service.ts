@@ -1,3 +1,4 @@
+import { mergeTags } from '@lhcc/shared';
 import { eq, and, gte, lte, ne, sql } from 'drizzle-orm';
 import { subWeeks } from 'date-fns';
 import { db } from '../../db/client.js';
@@ -107,7 +108,7 @@ export async function getCoverageGaps(from: Date, to: Date) {
     with: { event: true, roles: { with: { assignments: true } } },
   });
 
-  const gaps: { occurrenceId: string; eventName: string; startAt: string; roleName: string; slotsNeeded: number; slotsFilled: number }[] = [];
+  const gaps: { occurrenceId: string; eventName: string; startAt: string; roleName: string; slotsNeeded: number; slotsFilled: number; tags: string[] }[] = [];
   for (const occurrence of occurrences) {
     for (const role of occurrence.roles) {
       const filled = role.assignments.filter((a) => a.status !== 'declined').length;
@@ -115,6 +116,7 @@ export async function getCoverageGaps(from: Date, to: Date) {
         gaps.push({
           occurrenceId: occurrence.id,
           eventName: occurrence.event.name,
+          tags: mergeTags(occurrence.event.tags, occurrence.tags),
           startAt: occurrence.startAt.toISOString(),
           roleName: role.name,
           slotsNeeded: role.slotsCount,

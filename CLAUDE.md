@@ -226,6 +226,14 @@ an admin to remove by hand via `DELETE /api/occurrences/:id/roles/:roleId` ("Rem
 `/admin/occurrences/:id`, which flags same-name roles as "Duplicate"; cascades to assignments,
 behind a confirm modal that names who'll be unassigned).
 
+Tags are short free-text extras ("Choir sings") that aren't a team or role. They live in two JSON
+columns: `events.tags` (every date) and `event_occurrences.tags` (that date only). Nothing is
+copied at generation time — readers merge the two with `mergeTags()` from `@lhcc/shared`
+(`OccurrenceSummary.tags`). `regenerateOccurrencesForEvent` carries a date's tags over when it
+replaces that date (e.g. a time change). `components/Tags.tsx` has the chips and editors: event tags
+wait for EventEditor's Save; date tags save immediately (occurrence page and Batch Schedule).
+Emails don't include tags.
+
 `teams` / `team_memberships` are separate from all of the above. `DELETE /api/teams/:id`
 (`teams/service.ts::removeTeam`) refuses (409, naming the events) while any role template or
 upcoming occurrence's role uses the team; otherwise it hard-deletes, or — if past

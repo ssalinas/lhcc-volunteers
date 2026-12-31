@@ -254,12 +254,17 @@ export function useAdminEvent(id: string | undefined) {
   });
 }
 
+export function useKnownTags() {
+  return useQuery({ queryKey: ['admin', 'tags'], queryFn: () => api.get<string[]>('/api/admin/tags') });
+}
+
 export function useCreateEvent() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: CreateEventInput) => api.post<Event>('/api/events', input),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['admin', 'events'] });
+      qc.invalidateQueries({ queryKey: ['admin', 'tags'] });
       qc.invalidateQueries({ queryKey: ['occurrences'] });
     },
   });
@@ -273,6 +278,9 @@ export function useUpdateEvent() {
     onSuccess: (_data, vars) => {
       qc.invalidateQueries({ queryKey: ['admin', 'events'] });
       qc.invalidateQueries({ queryKey: ['admin', 'events', vars.id] });
+      qc.invalidateQueries({ queryKey: ['admin', 'tags'] });
+      // Event names and tags are shown on every date.
+      qc.invalidateQueries({ queryKey: ['occurrences'] });
     },
   });
 }
@@ -341,9 +349,10 @@ export function useUpdateOccurrence() {
   return useMutation({
     mutationFn: ({ id, input }: { id: string; input: UpdateOccurrenceInput }) =>
       api.patch(`/api/occurrences/${id}`, input),
-    onSuccess: (_data, vars) => {
-      qc.invalidateQueries({ queryKey: ['occurrences'] });
-      qc.invalidateQueries({ queryKey: ['occurrences', 'detail', vars.id] });
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['admin', 'tags'] });
+      // Returned so the mutation stays pending until fresh data arrives (tag edits build on it).
+      return qc.invalidateQueries({ queryKey: ['occurrences'] });
     },
   });
 }

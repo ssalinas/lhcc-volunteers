@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { idSchema } from './common.js';
+import { tagsSchema } from './tags.js';
 
 export const eventRoleTemplateSchema = z.object({
   id: idSchema,
@@ -26,6 +27,8 @@ export const eventSchema = z.object({
   name: z.string(),
   description: z.string().nullable(),
   location: z.string().nullable(),
+  /** Apply to every date of the event. */
+  tags: z.array(z.string()),
   defaultStartTime: z.string(), // "HH:mm"
   defaultDurationMinutes: z.number().int().positive(),
   timezone: z.string(),
@@ -48,6 +51,7 @@ const baseEventFields = {
   defaultStartTime: z.string().regex(/^\d{2}:\d{2}$/),
   defaultDurationMinutes: z.number().int().positive().default(60),
   timezone: z.string().default('America/New_York'),
+  tags: tagsSchema.default([]),
 };
 
 export const createOneOffEventSchema = z.object({
@@ -87,5 +91,6 @@ export const updateEventSchema = z.object({
   rrule: z.string().optional(),
   recurrenceEndDate: z.string().date().nullable().optional(),
   active: z.boolean().optional(),
+  tags: tagsSchema.optional(),
 });
 export type UpdateEventInput = z.infer<typeof updateEventSchema>;

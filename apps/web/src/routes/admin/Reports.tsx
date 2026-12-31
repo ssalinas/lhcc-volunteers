@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { addWeeks, format, formatDistanceToNow } from 'date-fns';
+import { TagList } from '../../components/Tags.js';
 import { StackedBarChart, type StackedBarDatum } from '../../components/StackedBarChart.js';
 import {
   useBackupStatus,
@@ -92,7 +93,7 @@ export default function AdminReports() {
           {gaps?.map((g, i) => (
             <div key={i} className="card" style={{ display: 'flex', justifyContent: 'space-between', padding: '0.6rem 1.1rem', fontSize: '0.9rem' }}>
               <span>
-                {g.eventName} — {g.roleName}
+                {g.eventName} — {g.roleName} <TagList tags={g.tags} />
               </span>
               <span style={{ color: 'var(--color-text-muted)' }}>
                 {format(new Date(g.startAt), 'PP')} · {g.slotsFilled}/{g.slotsNeeded} filled

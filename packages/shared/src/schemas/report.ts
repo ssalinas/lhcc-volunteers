@@ -27,5 +27,6 @@ export const coverageGapEntrySchema = z.object({
   roleName: z.string(),
   slotsNeeded: z.number().int().nonnegative(),
   slotsFilled: z.number().int().nonnegative(),
+  tags: z.array(z.string()),
 });
 export type CoverageGapEntry = z.infer<typeof coverageGapEntrySchema>;

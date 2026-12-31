@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { endOfDay, format, startOfDay } from 'date-fns';
 import type { OccurrenceSummary } from '@lhcc/shared';
 import { useOccurrences } from '../api/hooks.js';
+import { TagList } from './Tags.js';
 
 export interface OccurrenceGroup {
   eventId: string;
@@ -144,6 +145,7 @@ export function OccurrenceGroupList({
                   <span className={`badge ${o.totalSlots === 0 ? 'badge-neutral' : fullyStaffed ? 'badge-success' : 'badge-warning'}`}>
                     {o.totalSlots === 0 ? 'No roles' : fullyStaffed ? 'Fully staffed' : `${o.filledSlots}/${o.totalSlots}`}
                   </span>
+                  <TagList tags={o.tags} />
                 </label>
               );
             })}

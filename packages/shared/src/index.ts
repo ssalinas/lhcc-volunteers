@@ -12,3 +12,4 @@ export * from './schemas/scheduleNotification.js';
 export * from './schemas/respond.js';
 export * from './dates.js';
 export * from './schemas/scheduleGrid.js';
+export * from './schemas/tags.js';

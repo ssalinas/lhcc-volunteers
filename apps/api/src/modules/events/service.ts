@@ -1,4 +1,5 @@
 import { eq, and, gt, inArray } from 'drizzle-orm';
+import { mergeTags } from '@lhcc/shared';
 import type { CreateEventInput, CreateEventRoleTemplateInput, UpdateEventInput } from '@lhcc/shared';
 import { db } from '../../db/client.js';
 import { events, eventRoleTemplates, eventOccurrences, volunteerRoles } from '../../db/schema/core.schema.js';
@@ -13,6 +14,14 @@ export async function listEvents() {
     where: eq(events.active, true),
     orderBy: (e, { desc }) => [desc(e.createdAt)],
   });
+}
+
+export async function listTags() {
+  const [eventRows, occurrenceRows] = await Promise.all([
+    db.query.events.findMany({ columns: { tags: true } }),
+    db.query.eventOccurrences.findMany({ columns: { tags: true } }),
+  ]);
+  return mergeTags(...[...eventRows, ...occurrenceRows].map((r) => r.tags)).sort((a, b) => a.localeCompare(b));
 }
 
 export async function getEvent(id: string) {
@@ -37,6 +46,7 @@ export async function createEvent(input: CreateEventInput, createdBy: string) {
         name: input.name,
         description: input.description ?? null,
         location: input.location ?? null,
+        tags: input.tags,
         defaultStartTime: input.defaultStartTime,
         defaultDurationMinutes: input.defaultDurationMinutes,
         timezone: input.timezone,
@@ -66,6 +76,7 @@ export async function createEvent(input: CreateEventInput, createdBy: string) {
       name: input.name,
       description: input.description ?? null,
       location: input.location ?? null,
+      tags: input.tags,
       defaultStartTime: input.defaultStartTime,
       defaultDurationMinutes: input.defaultDurationMinutes,
       timezone: input.timezone,

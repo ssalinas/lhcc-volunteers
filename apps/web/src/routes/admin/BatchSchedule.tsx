@@ -4,6 +4,7 @@ import { addWeeks, endOfDay, format, startOfDay } from 'date-fns';
 import type { EligibleCandidate, ScheduleGrid, ScheduleGridAssignment, ScheduleGridRole } from '@lhcc/shared';
 import { Modal } from '../../components/Modal.js';
 import { useToast } from '../../components/Toast.js';
+import { DateTagEditor, TagList } from '../../components/Tags.js';
 import { ApiError } from '../../api/client.js';
 import {
   useAdminEvents,
@@ -71,6 +72,8 @@ export default function AdminBatchSchedule() {
   const { data: grid, isLoading } = useScheduleGrid(eventId, fromISO, toISO);
   const [editing, setEditing] = useState<{ occurrence: GridOccurrence; role: ScheduleGridRole; slotIndex: number } | null>(null);
   const [showAutoConfirm, setShowAutoConfirm] = useState(false);
+  const [taggingId, setTaggingId] = useState<string | null>(null);
+  const tagging = grid?.occurrences.find((o) => o.id === taggingId);
   const [autoMessage, setAutoMessage] = useState<string | null>(null);
 
   const rows = useMemo(() => buildRows(grid), [grid]);
@@ -141,7 +144,20 @@ export default function AdminBatchSchedule() {
           {grid.event.name} has no roles yet. <Link to={`/admin/events/${grid.event.id}`}>Add roles to the event</Link> first.
         </p>
       ) : (
-        <ScheduleTable grid={grid} rows={rows} onEdit={(occurrence, role, slotIndex) => setEditing({ occurrence, role, slotIndex })} />
+        <>
+          {grid.event.tags.length > 0 && (
+            <p style={{ margin: '0 0 0.6rem', fontSize: '0.85rem', color: 'var(--color-text-muted)' }}>
+              Every date: <TagList tags={grid.event.tags} />{' '}
+              <Link to={`/admin/events/${grid.event.id}`}>Change on the event</Link>
+            </p>
+          )}
+          <ScheduleTable
+            grid={grid}
+            rows={rows}
+            onEdit={(occurrence, role, slotIndex) => setEditing({ occurrence, role, slotIndex })}
+            onEditTags={setTaggingId}
+          />
+        </>
       )}
 
       <Legend />
@@ -155,6 +171,20 @@ export default function AdminBatchSchedule() {
           slotIndex={editing.slotIndex}
           onClose={() => setEditing(null)}
         />
+      )}
+
+      {tagging && (
+        <Modal title={`Tags · ${format(new Date(tagging.startAt), 'EEEE, MMMM d')}`} onClose={() => setTaggingId(null)} width={480}>
+          <p style={{ marginTop: 0, color: 'var(--color-text-muted)' }}>
+            Extra things to know about this date, like "Choir sings". Changes save right away.
+          </p>
+          <DateTagEditor key={tagging.id} occurrenceId={tagging.id} tags={tagging.dateTags} />
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '1rem' }}>
+            <button type="button" onClick={() => setTaggingId(null)} className="btn btn-secondary">
+              Done
+            </button>
+          </div>
+        </Modal>
       )}
 
       {showAutoConfirm && grid && (
@@ -227,10 +257,12 @@ function ScheduleTable({
   grid,
   rows,
   onEdit,
+  onEditTags,
 }: {
   grid: ScheduleGrid;
   rows: GridRow[];
   onEdit: (occurrence: GridOccurrence, role: ScheduleGridRole, slotIndex: number) => void;
+  onEditTags: (occurrenceId: string) => void;
 }) {
   return (
     <div className="card" style={{ padding: 0, overflowX: 'auto' }}>
@@ -258,6 +290,27 @@ function ScheduleTable({
           </tr>
         </thead>
         <tbody>
+          <tr style={{ borderTop: '2px solid var(--color-border)' }}>
+            <th
+              scope="row"
+              style={{ textAlign: 'left', padding: '0.45rem 0.8rem', position: 'sticky', left: 0, background: 'var(--color-surface)', zIndex: 1, fontWeight: 600 }}
+            >
+              Tags
+            </th>
+            {grid.occurrences.map((o) => (
+              <td key={o.id} style={{ padding: '0.3rem', textAlign: 'center' }}>
+                <button
+                  type="button"
+                  onClick={() => onEditTags(o.id)}
+                  title={o.dateTags.length ? `${o.dateTags.join(', ')} — click to change` : 'Add a tag for this date'}
+                  aria-label={`Tags for ${format(new Date(o.startAt), 'MMMM d')}`}
+                  style={{ ...cellButton, minHeight: 32, border: '1px dashed var(--color-border)', background: 'var(--color-surface)', color: 'var(--color-text-muted)' }}
+                >
+                  {o.dateTags.length ? <TagList tags={o.dateTags} style={{ justifyContent: 'center', maxWidth: 160 }} /> : '+ Tag'}
+                </button>
+              </td>
+            ))}
+          </tr>
           {rows.map((row) => (
             <tr key={`${row.key}#${row.slotIndex}`} style={{ borderTop: row.slotIndex === 0 ? '2px solid var(--color-border)' : '1px dashed var(--color-border)' }}>
               <th
@@ -713,7 +766,7 @@ function OneTimeEvents({ fromISO, toISO }: { fromISO: string; toISO: string }) {
             style={{ display: 'flex', justifyContent: 'space-between', padding: '0.6rem 1rem', textDecoration: 'none', color: 'inherit' }}
           >
             <span>
-              <strong>{o.eventName}</strong> · {format(new Date(o.startAt), 'EEE, MMM d · h:mm a')}
+              <strong>{o.eventName}</strong> · {format(new Date(o.startAt), 'EEE, MMM d · h:mm a')} <TagList tags={o.tags} />
             </span>
             <span className={`badge ${o.totalSlots === 0 ? 'badge-neutral' : o.filledSlots >= o.totalSlots ? 'badge-success' : 'badge-warning'}`}>
               {o.totalSlots === 0 ? 'No roles' : `${o.filledSlots}/${o.totalSlots} filled`} →

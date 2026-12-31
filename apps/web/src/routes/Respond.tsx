@@ -4,6 +4,7 @@ import { format } from 'date-fns';
 import type { AvailabilityStatus } from '@lhcc/shared';
 import { useRespondClearDate, useRespondPage, useRespondSetDate } from '../api/hooks.js';
 import { useToast } from '../components/Toast.js';
+import { TagList } from '../components/Tags.js';
 
 function dateLabel(date: string) {
   return format(new Date(`${date}T12:00:00`), 'EEEE, MMMM d');
@@ -124,7 +125,7 @@ export default function Respond() {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
                   {data.assignments.map((a) => (
                     <div key={`${a.occurrenceId}-${a.roleName}`} style={styles.bigText}>
-                      <strong>{a.roleName}</strong> — {a.eventName}
+                      <strong>{a.roleName}</strong> — {a.eventName} <TagList tags={a.tags} />
                       <div style={{ color: 'var(--color-text-muted)', fontSize: '1rem' }}>
                         {format(new Date(a.startAt), 'EEEE, MMMM d · h:mm a')}
                         {a.location ? ` · ${a.location}` : ''}

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { format } from 'date-fns';
 import type { AssignmentStatus } from '@lhcc/shared';
 import { useAdminUsers, useTeams } from '../../api/hooks.js';
@@ -16,6 +16,7 @@ import {
 import { ApiError } from '../../api/client.js';
 import { Modal } from '../../components/Modal.js';
 import { useToast } from '../../components/Toast.js';
+import { DateTagEditor, TagList } from '../../components/Tags.js';
 import { useUnsavedChangesWarning } from '../../components/useUnsavedChangesWarning.js';
 
 export default function AdminOccurrenceDetail() {
@@ -68,6 +69,20 @@ export default function AdminOccurrenceDetail() {
           {autoScheduleMessage}
         </div>
       )}
+
+      <div className="card" style={{ marginTop: '1rem' }}>
+        <h3 style={{ margin: '0 0 0.25rem', fontSize: '1rem' }}>Tags for this date</h3>
+        <p style={{ margin: '0 0 0.6rem', fontSize: '0.85rem', color: 'var(--color-text-muted)' }}>
+          Extra things to know, like "Choir sings". Everyone can see them. Changes save right away.
+        </p>
+        <DateTagEditor key={occurrence.id} occurrenceId={occurrence.id} tags={occurrence.dateTags} />
+        {occurrence.eventTags.length > 0 && (
+          <p style={{ margin: '0.6rem 0 0', fontSize: '0.85rem', color: 'var(--color-text-muted)' }}>
+            On every date: <TagList tags={occurrence.eventTags} />{' '}
+            <Link to={`/admin/events/${occurrence.eventId}`}>Change on the event</Link>
+          </p>
+        )}
+      </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginTop: '1.5rem' }}>
         {occurrence.roles.map((role) => (

@@ -17,6 +17,7 @@ import { useSession } from '../auth/client.js';
 import { useOccurrence, useOccurrences } from '../api/hooks.js';
 import { Modal } from '../components/Modal.js';
 import { OccurrenceRoster } from '../components/OccurrenceRoster.js';
+import { TagList } from '../components/Tags.js';
 
 export default function Calendar() {
   const [cursor, setCursor] = useState(() => new Date());
@@ -106,9 +107,10 @@ export default function Calendar() {
                       color: o.isMineAssigned ? '#fff' : 'var(--color-primary)',
                       fontFamily: 'inherit',
                     }}
-                    title={`${o.eventName} · ${format(new Date(o.startAt), 'p')} · ${o.filledSlots}/${o.totalSlots} filled`}
+                    title={`${o.eventName} · ${format(new Date(o.startAt), 'p')} · ${o.filledSlots}/${o.totalSlots} filled${o.tags.length ? ` · ${o.tags.join(', ')}` : ''}`}
                   >
                     {format(new Date(o.startAt), 'p')} {o.eventName}
+                    {o.tags.length > 0 && <span className="calendar-chip-tags">{o.tags.join(' · ')}</span>}
                   </button>
                 ))}
               </div>
@@ -161,6 +163,7 @@ function OccurrencePopup({
               <span className="badge badge-danger" style={{ marginLeft: '0.5rem' }}>Canceled</span>
             )}
           </p>
+          <TagList tags={occurrence.tags} style={{ marginBottom: '0.9rem' }} />
           {occurrence.notes && <p style={{ fontSize: '0.9rem' }}>{occurrence.notes}</p>}
           <div style={{ maxHeight: '60vh', overflowY: 'auto' }}>
             <OccurrenceRoster occurrence={occurrence} currentUserId={currentUserId} />
