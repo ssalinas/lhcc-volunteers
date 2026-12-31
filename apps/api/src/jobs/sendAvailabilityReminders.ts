@@ -35,12 +35,16 @@ export interface ReminderCycleResult {
 }
 
 /**
- * Each date gets its own "I can serve" / "Can't make it" buttons, plus one "all of these"
- * button, all carrying a fresh login-free token (lib/responseTokens.ts) — so answering never
- * requires signing in. Volunteers were replying to the old single-link email instead of clicking
- * through to a page that needed a login; the reply-doesn't-count note is there for the same reason.
- * Buttons open a confirm page rather than saving on click, because email security scanners
- * "visit" every link in a message.
+ * The dates are listed without their own buttons: per-date "can / can't" pairs confused people
+ * (after tapping one, they couldn't work out how to give the other answer for another date). With
+ * several dates there's one "available on all of these" button and one that opens the response
+ * page to answer date by date; with a single date, the two answers. All links carry a fresh
+ * login-free token (lib/responseTokens.ts), so answering never requires signing in. Volunteers
+ * were replying to the old single-link email instead of clicking through to a page that needed a
+ * login; the reply-doesn't-count note is there for the same reason. Buttons never save on click,
+ * because email security scanners "visit" every link in a message.
+ *
+ * Wording avoids "serve", which some volunteers read as serving communion.
  */
 async function renderReminderEmail(u: { id: string; name: string }, gaps: AvailabilityGap[]) {
   const token = await createResponseToken(u.id);
@@ -54,25 +58,35 @@ async function renderReminderEmail(u: { id: string; name: string }, gaps: Availa
     byDate.set(date, names);
   }
   const dates = [...byDate.entries()].sort(([a], [b]) => a.localeCompare(b));
-  const link = (dateParam: string, status: 'available' | 'unavailable') =>
-    appUrl(`/respond?t=${token}&d=${dateParam}&s=${status}`);
-  const label = (date: string) => format(new Date(`${date}T12:00:00Z`), 'EEEE, MMMM d');
+  const chooseLink = appUrl(`/respond?t=${token}`);
   const allDates = dates.map(([d]) => d).join(',');
+  const answerLink = (status: 'available' | 'unavailable') => appUrl(`/respond?t=${token}&d=${allDates}&s=${status}`);
+  const label = (date: string) => format(new Date(`${date}T12:00:00Z`), 'EEEE, MMMM d');
+  const several = dates.length > 1;
+
+  const question = several ? 'Will you be in church on these dates?' : 'Will you be in church on this date?';
+  const actions = several
+    ? [
+        { href: answerLink('available'), text: "I'm available on all of these", icon: '✓ ', variant: 'success' as const },
+        { href: chooseLink, text: 'Choose which dates', icon: '', variant: 'secondary' as const },
+      ]
+    : [
+        { href: answerLink('available'), text: "I'm available", icon: '✓ ', variant: 'success' as const },
+        { href: answerLink('unavailable'), text: "I'm not available", icon: '✗ ', variant: 'secondary' as const },
+      ];
 
   const rows = dates
     .map(
       ([date, names]) =>
-        `<tr><td style="padding:14px 0;border-top:1px solid ${emailColors.border}"><div style="font-weight:bold;font-size:18px">${escapeHtml(label(date))}</div><div style="color:${emailColors.muted};font-size:15px;margin-bottom:6px">${escapeHtml(names.join(', '))}</div>${emailButton(link(date, 'available'), '✓ I can serve', 'success')}${emailButton(link(date, 'unavailable'), "✗ Can't make it", 'secondary')}</td></tr>`,
+        `<tr><td style="padding:12px 0;border-top:1px solid ${emailColors.border}"><div style="font-weight:bold;font-size:18px">${escapeHtml(label(date))}</div><div style="color:${emailColors.muted};font-size:15px">${escapeHtml(names.join(', '))}</div></td></tr>`,
     )
     .join('');
 
   const html = emailLayout(
     `<p style="margin:0 0 12px">Hi ${escapeHtml(firstName)},</p>` +
-      `<p style="margin:0 0 16px">Can you help on these dates? <strong>Just tap a button for each date</strong> — no password needed.</p>` +
+      `<p style="margin:0 0 16px"><strong>${question}</strong> Tap a button below to answer — no password needed.</p>` +
       `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rows}</table>` +
-      (dates.length > 1
-        ? `<div style="margin:18px 0 8px;padding-top:14px;border-top:1px solid ${emailColors.border}">${emailButton(link(allDates, 'available'), '✓ I can serve on all of these', 'primary')}</div>`
-        : '') +
+      `<div style="margin:6px 0 8px;padding-top:14px;border-top:1px solid ${emailColors.border}">${actions.map((a) => `<div style="margin-bottom:8px">${emailButton(a.href, `${a.icon}${a.text}`, a.variant)}</div>`).join('')}</div>` +
       `<p style="margin:20px 0 0;padding:12px 14px;background:#fdf1d6;border-radius:8px;font-size:15px"><strong>Please use the buttons above.</strong> Replying to this email does not update the schedule.</p>` +
       `<p style="margin:16px 0 0;font-size:13px;color:${emailColors.muted}">These buttons are just for you and work for ${RESPONSE_TOKEN_TTL_DAYS} days. You can stop these reminders from the Availability page after signing in.</p>`,
   );
@@ -80,19 +94,16 @@ async function renderReminderEmail(u: { id: string; name: string }, gaps: Availa
   const text = [
     `Hi ${firstName},`,
     '',
-    'Can you help on these dates? Open a link below to answer — no password needed.',
+    `${question} Open a link below to answer — no password needed.`,
     '',
-    ...dates.flatMap(([date, names]) => [
-      `${label(date)} (${names.join(', ')})`,
-      `  I can serve: ${link(date, 'available')}`,
-      `  Can't make it: ${link(date, 'unavailable')}`,
-      '',
-    ]),
-    ...(dates.length > 1 ? [`I can serve on all of these: ${link(allDates, 'available')}`, ''] : []),
+    ...dates.map(([date, names]) => `${label(date)} (${names.join(', ')})`),
+    '',
+    ...actions.map((a) => `${a.text}: ${a.href}`),
+    '',
     'Please use the links above. Replying to this email does not update the schedule.',
   ].join('\n');
 
-  return { subject: 'Can you serve? Tap to answer', html, text };
+  return { subject: 'Will you be in church? Tap to answer', html, text };
 }
 
 /**
