@@ -53,6 +53,24 @@ async function loadRelevantOccurrences(userId: string, from: Date, to: Date) {
 }
 
 /**
+ * The team names shown to a volunteer as what they're answering for (reminder email and /respond
+ * page). "All Volunteers" includes everyone, so it's only named for someone on no other team.
+ * The Availability page applies the same rule client-side (components/AnsweringFor.tsx).
+ */
+export async function getAnsweringTeamNames(userId: string): Promise<string[]> {
+  const [mine, systemTeams] = await Promise.all([
+    db
+      .select({ name: teams.name })
+      .from(teamMemberships)
+      .innerJoin(teams, eq(teams.id, teamMemberships.teamId))
+      .where(and(eq(teamMemberships.userId, userId), eq(teams.active, true)))
+      .orderBy(teams.name),
+    db.select({ name: teams.name }).from(teams).where(eq(teams.isSystemTeam, true)),
+  ]);
+  return (mine.length > 0 ? mine : systemTeams).map((t) => t.name);
+}
+
+/**
  * Occurrences in [from, to) relevant to `userId` (see loadRelevantOccurrences) that have no
  * availability row at all covering that date — distinct from an explicit 'unavailable' row,
  * which counts as "already responded" and is not a gap.

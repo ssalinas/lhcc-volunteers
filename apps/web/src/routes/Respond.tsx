@@ -5,6 +5,7 @@ import type { AvailabilityStatus } from '@lhcc/shared';
 import { useRespondClearDate, useRespondPage, useRespondSetDate } from '../api/hooks.js';
 import { useToast } from '../components/Toast.js';
 import { TagList } from '../components/Tags.js';
+import { AnsweringFor } from '../components/AnsweringFor.js';
 
 function dateLabel(date: string) {
   return format(new Date(`${date}T12:00:00`), 'EEEE, MMMM d');
@@ -69,7 +70,7 @@ export default function Respond() {
               Links in our emails only work for a few weeks. You can still answer by signing in, or by replying to the
               church office.
             </p>
-            <Link to="/login" className="btn btn-primary" style={styles.bigButton}>
+            <Link to="/login" state={{ from: { pathname: '/availability' } }} className="btn btn-primary" style={styles.bigButton}>
               Sign in
             </Link>
           </div>
@@ -141,6 +142,7 @@ export default function Respond() {
 
             <h2 style={{ fontSize: '1.25rem', marginBottom: '0.25rem' }}>When will you be in church?</h2>
             <p style={{ ...styles.bigText, marginTop: 0 }}>Tap your answer for each date. It saves right away.</p>
+            <AnsweringFor teamNames={data.teamNames} />
 
             {data.dates.length === 0 && <p style={styles.bigText}>There are no upcoming dates that need an answer from you.</p>}
 

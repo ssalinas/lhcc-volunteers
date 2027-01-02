@@ -23,6 +23,8 @@ export type RespondAssignment = z.infer<typeof respondAssignmentSchema>;
 export const respondPageSchema = z.object({
   firstName: z.string(),
   email: z.string(),
+  /** The teams this person is answering for (see getAnsweringTeamNames). */
+  teamNames: z.array(z.string()),
   /** Upcoming, non-declined assignments — so the email link doubles as "my schedule" without signing in. */
   assignments: z.array(respondAssignmentSchema),
   dates: z.array(respondDateSchema),
