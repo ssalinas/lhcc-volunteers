@@ -259,6 +259,37 @@ input[type='checkbox'] {
 }
 
 @media (max-width: 640px) {
+  /* A wide table becomes one block per row, each cell named by its data-label. */
+  .stack-table,
+  .stack-table tbody,
+  .stack-table tr,
+  .stack-table td {
+    display: block;
+  }
+
+  .stack-table thead {
+    display: none;
+  }
+
+  .stack-table tr {
+    padding: 0.4rem 0;
+  }
+
+  .stack-table td {
+    overflow-wrap: anywhere;
+  }
+
+  .stack-table td[data-label='Name'] {
+    font-weight: 700;
+  }
+
+  .stack-table td[data-label='Role']::before,
+  .stack-table td[data-label='Active']::before,
+  .stack-table td[data-label='Reminder emails']::before {
+    content: attr(data-label) ': ';
+    color: var(--color-text-muted);
+  }
+
   main {
     padding: 1rem !important;
   }

@@ -30,16 +30,11 @@ export async function logIn(page: Page, role: 'admin' | 'volunteer') {
   if (role === 'volunteer') await page.request.post('/api/me/tour-seen', { headers: { origin: BASE_URL } });
 }
 
-// Already too wide for a phone when these tests were written. Remove a name once its page is fixed.
-const WIDE_ON_PHONES = ['occurrence', 'users'];
-
 /** The page has rendered, fits the screen, and a full-page picture goes in the report. */
 export async function checkPage(page: Page, name: string) {
   await expect(page.getByText('Loading…')).toHaveCount(0);
   await page.waitForLoadState('networkidle');
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  if (!(test.info().project.name === 'phone' && WIDE_ON_PHONES.includes(name))) {
-    expect.soft(overflow, `${name} scrolls sideways`).toBeLessThanOrEqual(0);
-  }
+  expect.soft(overflow, `${name} scrolls sideways`).toBeLessThanOrEqual(0);
   await test.info().attach(name, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
 }

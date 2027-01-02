@@ -108,7 +108,7 @@ export default function AdminUsers() {
       {isLoading ? (
         <p>Loading…</p>
       ) : (
-        <table className="card" style={{ width: '100%', borderCollapse: 'collapse', padding: 0, overflow: 'hidden' }}>
+        <table className="card stack-table" style={{ width: '100%', borderCollapse: 'collapse', padding: 0, overflow: 'hidden' }}>
           <thead>
             <tr style={{ textAlign: 'left', background: 'var(--color-bg)' }}>
               <th style={{ padding: '0.7rem 0.9rem' }}>Name</th>
@@ -122,14 +122,14 @@ export default function AdminUsers() {
           <tbody>
             {users?.map((u) => (
               <tr key={u.id} style={{ borderTop: '1px solid var(--color-border)' }}>
-                <td style={{ padding: '0.6rem 0.9rem' }}>{u.name}</td>
-                <td style={{ padding: '0.6rem 0.9rem' }}>
+                <td style={{ padding: '0.6rem 0.9rem' }} data-label="Name">{u.name}</td>
+                <td style={{ padding: '0.6rem 0.9rem' }} data-label="Email">
                   {u.email ?? <span style={{ color: 'var(--color-text-faint)' }}>No email of their own</span>}
                   {u.parentEmail && (
                     <div style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>Parent: {u.parentEmail}</div>
                   )}
                 </td>
-                <td style={{ padding: '0.6rem 0.9rem' }}>
+                <td style={{ padding: '0.6rem 0.9rem' }} data-label="Role">
                   <select
                     value={u.role}
                     onChange={(e) => updateUser.mutate({ id: u.id, input: { role: e.target.value as UserRole } })}
@@ -138,7 +138,7 @@ export default function AdminUsers() {
                     <option value="admin">Admin</option>
                   </select>
                 </td>
-                <td style={{ padding: '0.6rem 0.9rem' }}>
+                <td style={{ padding: '0.6rem 0.9rem' }} data-label="Active">
                   <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}>
                     <input
                       type="checkbox"
@@ -148,7 +148,7 @@ export default function AdminUsers() {
                     {!u.active && <span className="badge badge-warning">Pending approval</span>}
                   </label>
                 </td>
-                <td style={{ padding: '0.6rem 0.9rem' }}>
+                <td style={{ padding: '0.6rem 0.9rem' }} data-label="Reminder emails">
                   <input
                     type="checkbox"
                     checked={u.receiveAvailabilityReminders}
