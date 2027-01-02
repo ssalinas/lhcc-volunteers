@@ -174,6 +174,9 @@ frontend hook together.
   nothing else, and resolves to nothing for an inactive user. The email buttons carry the answer
   as `?d=<dates>&s=<status>`, but `/respond` shows a one-tap confirm instead of saving on page
   load — email security scanners open every link, so saving on GET would answer for people.
+  The reminder email also has an "Edit my availability" button to the same token page (no sign-in
+  needed), and names the person's teams (`getAnsweringTeamNames`: "All Volunteers" only if they're
+  on no other), as do `/respond` and `/availability` (`components/AnsweringFor.tsx`).
   `GET /api/respond/:token` also returns the person's upcoming assignments, so the link in
   schedule-notification emails doubles as a no-login "my schedule" page. Exists because volunteers were
   replying to the email instead of clicking through to a page that required a login.
