@@ -55,7 +55,10 @@ function Tour({ userId }: { userId: string }) {
 
   if (!show) return null;
 
-  const { title, body } = STEPS[step];
+  const { title, body, path } = STEPS[step];
+  // The Availability page only covers your own dates, so tell parents where their child's are.
+  const children = path === '/availability' ? (me?.childNames ?? []) : [];
+  const childList = new Intl.ListFormat('en-US').format(children);
   const isFirst = step === 0;
   const isLast = step === STEPS.length - 1;
 
@@ -80,6 +83,13 @@ function Tour({ userId }: { userId: string }) {
         )}
         <h2 id="tour-title">{title}</h2>
         <p style={{ marginTop: 0 }}>{body}</p>
+        {children.length > 0 && (
+          <p>
+            <strong>For {childList}:</strong> this page is just your own dates. To answer for your{' '}
+            {children.length > 1 ? 'children' : 'child'}, tap the buttons with their name in our reminder emails. No
+            sign-in needed.
+          </p>
+        )}
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap' }}>
           {!isLast ? (
             <button type="button" className="btn btn-secondary" onClick={finish}>

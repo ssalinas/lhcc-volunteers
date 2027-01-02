@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import type { CreateUserInput, UpdateUserInput } from '@lhcc/shared';
 import { db } from '../../db/client.js';
 import { account, session, user } from '../../db/schema/auth.schema.js';
@@ -111,6 +111,17 @@ export async function updateUser(id: string, input: UpdateUserInput) {
     await db.delete(account).where(eq(account.userId, id));
   }
   return updated;
+}
+
+/** First names of the active children who list `email` as their parent's. */
+export async function listChildNames(email: string) {
+  const own = ownEmail(email);
+  if (!own) return [];
+  const children = await db.query.user.findMany({
+    where: and(eq(user.parentEmail, own.toLowerCase()), eq(user.active, true)),
+    orderBy: (u, { asc }) => [asc(u.name)],
+  });
+  return children.map((c) => c.name.split(' ')[0] || c.name);
 }
 
 export async function markTourSeen(id: string) {

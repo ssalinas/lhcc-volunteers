@@ -64,7 +64,7 @@ export const usersRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get('/api/me', async (request) => {
     const session = await requireAuth(request);
     const full = await usersService.getUser(session.user.id);
-    return toSummary(full);
+    return { ...toSummary(full), childNames: await usersService.listChildNames(full.email) };
   });
 
   app.patch(

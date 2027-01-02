@@ -329,7 +329,8 @@ occurrence DTO that volunteers can read.
   on one page.
 - `components/WelcomeTour.tsx` is the skippable first-visit tour (Calendar → Availability → Teams)
   for non-admins. Finishing or skipping it sets `user.tourSeenAt` (`POST /api/me/tour-seen`), so it
-  follows the person across devices. Its text describes those three pages: update it when they
+  follows the person across devices. Parents (`childNames` on `/api/me`) get an extra note on the
+  Availability step, since children are answered for from the emails. Its text describes those three pages: update it when they
   change.
 - `components/StackedBarChart.tsx` is a hand-rolled CSS bar chart, not a charting library —
   `recharts` (both v2 and v3) renders invisible/broken bars in this environment; don't reintroduce it.

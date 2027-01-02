@@ -14,6 +14,8 @@ export const userSummarySchema = z.object({
   receiveAvailabilityReminders: z.boolean(),
   welcomeEmailSentAt: z.string().datetime().nullable().optional(),
   tourSeenAt: z.string().datetime().nullable().optional(),
+  /** Only on /api/me: first names of the children whose emails come to this person. */
+  childNames: z.array(z.string()).optional(),
 });
 export type UserSummary = z.infer<typeof userSummarySchema>;
 
