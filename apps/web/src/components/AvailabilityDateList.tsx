@@ -158,6 +158,7 @@ function ToggleButton({
     <button
       type="button"
       onClick={onClick}
+      aria-pressed={active}
       style={{
         padding: '0.4rem 0.8rem',
         borderRadius: 'var(--radius-sm)',

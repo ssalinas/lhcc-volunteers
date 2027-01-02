@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import Fastify from 'fastify';
+import Fastify, { type RouteOptions } from 'fastify';
 import cors from '@fastify/cors';
 import fastifyStatic from '@fastify/static';
 import {
@@ -25,9 +25,11 @@ import { respondRoutes } from './modules/respond/routes.js';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const webDistPath = join(__dirname, '../../web/dist');
 
-export async function buildApp() {
+export async function buildApp({ onRoute }: { onRoute?: (route: RouteOptions) => void } = {}) {
   const app = Fastify({
-    logger: isProduction
+    logger: env.NODE_ENV === 'test'
+      ? false
+      : isProduction
       ? true
       : {
           transport: {
@@ -36,6 +38,9 @@ export async function buildApp() {
           },
         },
   }).withTypeProvider<ZodTypeProvider>();
+
+  // Lets tests list every registered route, so a new one can't ship without an access check.
+  if (onRoute) app.addHook('onRoute', onRoute);
 
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
