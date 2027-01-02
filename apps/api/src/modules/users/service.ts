@@ -70,6 +70,11 @@ export async function updateUser(id: string, input: UpdateUserInput) {
   return updated;
 }
 
+export async function markTourSeen(id: string) {
+  const [updated] = await db.update(user).set({ tourSeenAt: new Date() }).where(eq(user.id, id)).returning();
+  return updated;
+}
+
 export async function deleteUser(id: string, requestingUserId: string) {
   if (id === requestingUserId) {
     throw new BadRequestError("You can't delete your own account.");
