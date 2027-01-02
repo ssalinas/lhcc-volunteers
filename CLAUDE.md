@@ -32,7 +32,32 @@ Single-workspace equivalents: `npm run <script> -w apps/api`, `-w apps/web`, `-w
 `apps/api` and `apps/web` resolve `@lhcc/shared` to its built `dist/`, not its source, so a stale
 build silently hides type errors until you rebuild it.
 
-There is no test suite yet (`apps/api`'s `npm test` runs vitest but no `*.test.ts` files exist).
+### Tests
+
+Run `npm run build` first: tests and typecheck read `@lhcc/shared` from `dist/`.
+
+- `npm test` — vitest, `apps/api/test/`. Each file gets a throwaway SQLite database and a mocked
+  mailer (`test/setup.ts`). `access.test.ts` lists every route as admin, signed-in or public and
+  fails on an unlisted one, so add new routes there. `migrations.test.ts` checks the journal order
+  and that the schema has no change without a migration.
+- `npm run test:e2e` — Playwright, `e2e/`. Runs the built app on demo data (`e2e/demo-data.mjs`) on
+  desktop and phone sizes; fails on console errors, failed API calls and sideways scrolling, and
+  puts a screenshot of each page in `playwright-report/`. Screenshots are for looking at, not
+  compared pixel by pixel. Add new pages to `e2e/pages.spec.ts`.
+- `node e2e/upgrade-check.mjs <built checkout of main>` — migrates a database made by main's code
+  with this branch's migrations and checks nothing is lost.
+
+GitHub Actions (`.github/workflows/ci.yml`) runs all three on every pull request.
+
+### Before merging
+
+A merge to `main` is live on the Pi within about 5 minutes.
+
+- Stephen reviews and merges. Don't merge yourself unless Stephen has said you may.
+- All CI checks must pass on the branch with the latest `main` merged into it.
+- Never skip or delete a failing test to get a check to pass.
+- For a UI change, look at the screenshots in the CI `browser-report` artifact.
+- A change in behavior comes with a test that would fail without it.
 
 Minimum `.env` for local dev (full list in `.env.example`):
 ```

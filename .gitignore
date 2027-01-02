@@ -15,3 +15,7 @@ data/*.sqlite
 data/*.sqlite-*
 data/backups/
 *.tsbuildinfo
+
+e2e/.data/
+test-results/
+playwright-report/
