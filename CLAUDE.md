@@ -174,6 +174,9 @@ frontend hook together.
   nothing else, and resolves to nothing for an inactive user. The email buttons carry the answer
   as `?d=<dates>&s=<status>`, but `/respond` shows a one-tap confirm instead of saving on page
   load — email security scanners open every link, so saving on GET would answer for people.
+  The reminder email also has an "Edit my availability" button to the same token page (no sign-in
+  needed), and names the person's teams (`getAnsweringTeamNames`: "All Volunteers" only if they're
+  on no other), as do `/respond` and `/availability` (`components/AnsweringFor.tsx`).
   `GET /api/respond/:token` also returns the person's upcoming assignments, so the link in
   schedule-notification emails doubles as a no-login "my schedule" page. Exists because volunteers were
   replying to the email instead of clicking through to a page that required a login.
@@ -233,6 +236,16 @@ copied at generation time — readers merge the two with `mergeTags()` from `@lh
 replaces that date (e.g. a time change). `components/Tags.tsx` has the chips and editors: event tags
 wait for EventEditor's Save; date tags save immediately (occurrence page and Batch Schedule).
 Emails don't include tags.
+
+**Children.** `user.email` is unique (it's the sign-in key), so a child who shares a parent's
+address has `user.parentEmail` set and, until they have their own, a placeholder
+`<id>@no-email.invalid` in `email`. `lib/contact.ts` is the only place that knows this: send to
+`addressesFor(user)` / `groupByAddress()` (never `user.email` directly) and expose
+`ownEmail(user.email)` (null for the placeholder) in API responses. Reminder and schedule emails
+are one per address, with a section, buttons and token per family member, so a parent gets one
+email for themselves and their children; a child with their own address also gets their own.
+Admins edit both addresses on the Users page ("Edit emails"); a sign-in address can only be
+changed for a child or when it's missing.
 
 `teams` / `team_memberships` are separate from all of the above. `DELETE /api/teams/:id`
 (`teams/service.ts::removeTeam`) refuses (409, naming the events) while any role template or
