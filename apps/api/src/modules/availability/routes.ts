@@ -1,17 +1,18 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { setAvailabilityStatusSchema, idSchema } from '@lhcc/shared';
+import { setAvailabilityStatusSchema, setAvailabilityCommentSchema, idSchema } from '@lhcc/shared';
 import { requireAdmin, requireAuth } from '../../auth/plugin.js';
 import * as availabilityService from './service.js';
 import { getAvailabilityGrid } from '../scheduling/availabilityGaps.js';
 
-function toDto(e: { id: string; userId: string; startDate: string; endDate: string; status: string; createdAt: Date }) {
+function toDto(e: { id: string; userId: string; startDate: string; endDate: string; status: string; comment: string | null; createdAt: Date }) {
   return {
     id: e.id,
     userId: e.userId,
     startDate: e.startDate,
     endDate: e.endDate,
     status: e.status as 'available' | 'unavailable',
+    comment: e.comment,
     createdAt: e.createdAt.toISOString(),
   };
 }
@@ -36,6 +37,17 @@ export const availabilityRoutes: FastifyPluginAsyncZod = async (app) => {
         request.body.status,
       );
       return toDto(updated);
+    },
+  );
+
+  app.put(
+    '/api/availability/me/dates/:date/comment',
+    { schema: { params: dateParam, body: setAvailabilityCommentSchema } },
+    async (request) => {
+      const session = await requireAuth(request);
+      return toDto(
+        await availabilityService.setCommentForDate(session.user.id, request.params.date, request.body.comment),
+      );
     },
   );
 
@@ -81,6 +93,19 @@ export const availabilityRoutes: FastifyPluginAsyncZod = async (app) => {
         request.body.status,
       );
       return toDto(updated);
+    },
+  );
+
+  app.put(
+    '/api/availability/:userId/dates/:date/comment',
+    {
+      schema: { params: z.object({ userId: idSchema, date: z.string().date() }), body: setAvailabilityCommentSchema },
+    },
+    async (request) => {
+      await requireAdmin(request);
+      return toDto(
+        await availabilityService.setCommentForDate(request.params.userId, request.params.date, request.body.comment),
+      );
     },
   );
 

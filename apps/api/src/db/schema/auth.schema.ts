@@ -23,6 +23,9 @@ export const user = sqliteTable('user', {
   // When an admin last sent this person the "welcome to the volunteer app" email (Users page
   // button; modules/users/welcomeEmail.ts). App-only — not a better-auth additionalField.
   welcomeEmailSentAt: integer('welcome_email_sent_at', { mode: 'timestamp' }),
+  // When this person finished or skipped the first-visit tour (web components/WelcomeTour.tsx).
+  // Null = show it. App-only — not a better-auth additionalField.
+  tourSeenAt: integer('tour_seen_at', { mode: 'timestamp' }),
   // Set for a child: volunteer emails about them also go here (lib/contact.ts). Not unique, so
   // siblings can share it. A child with no address of their own has a placeholder in `email`.
   parentEmail: text('parent_email'),

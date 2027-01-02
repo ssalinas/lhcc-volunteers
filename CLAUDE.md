@@ -106,13 +106,13 @@ frontend hook together.
   rejects (403) any session where `user.active === false` — this is the actual enforcement point
   for the Google sign-in approval gate described next; the frontend (`RequireAuth.tsx`) mirrors
   the same check to show a "pending approval" screen instead of a confusing error.
-- `auth/auth.ts` — `active` defaults to `true` (email/password accounts only ever get created by
-  an admin via `modules/users/routes.ts`, so that path is inherently pre-approved), **except**
-  a `databaseHooks.user.create.before` hook forces it to `false` when `context.path` starts with
-  `/callback/` — that's the endpoint template every OAuth provider callback matches (not the
-  resolved URL), so it only fires when Google sign-in auto-creates a brand-new account, not for
-  email/password sign-up/sign-in. This is what stops "sign in with Google" from handing out real
-  access to anyone with a Google account — new Google sign-ins land inactive until an admin checks
+- `auth/auth.ts` — there is no public sign-up. A `hooks.before` rejects (403) `/sign-up/email`
+  requests over HTTP; `createUser` and `db/seed.ts` still call `auth.api.signUpEmail`, which has no
+  `request` (so don't pass `asResponse`/`request` to those calls). `emailAndPassword.disableSignUp`
+  would block them too. `active` defaults to `true` for those server-side creations, and a
+  `databaseHooks.user.create.before` hook forces `false` for any account created while handling a
+  request (`context.request`), i.e. a first Google sign-in, whether by OAuth callback or by posting
+  an ID token to `/sign-in/social`. New Google sign-ins can do nothing until an admin checks
   "Active" for them on the Users page.
 - Passwordless sign-in: `auth/auth.ts` enables better-auth's `magicLink` plugin
   (`disableSignUp`, hashed tokens, 60-minute expiry) and sessions last 180 days — many volunteers
@@ -260,7 +260,11 @@ every active user as a member. Assign a role to this team when it can be filled 
 `availability` rows are single-day (`startDate === endDate`), upserted per date via
 `PUT /api/availability/(me|:userId)/dates/:date` — not a freeform date-range picker. No row for a
 date means "hasn't responded," which is treated as unavailable but is distinguishable in the UI
-from an explicit `status: 'unavailable'`.
+from an explicit `status: 'unavailable'`. A row may carry a volunteer's `comment` for that date ("have to
+leave early"), set only on an answered date via `PUT .../dates/:date/comment` (me, admin, and
+`/api/respond` variants); changing the status keeps it, clearing the answer deletes it. It's shown
+only through admin endpoints (schedule grid, eligible candidates, availability grid), never on the
+occurrence DTO that volunteers can read.
 
 ### Frontend structure (`apps/web/src`)
 
@@ -323,6 +327,10 @@ from an explicit `status: 'unavailable'`.
   `components/useUnsavedChangesWarning.ts` (beforeunload + capture-phase link-click confirm,
   since `<BrowserRouter>` has no `useBlocker`). Don't reintroduce mixed instant/pending saving
   on one page.
+- `components/WelcomeTour.tsx` is the skippable first-visit tour (Calendar → Availability → Teams)
+  for non-admins. Finishing or skipping it sets `user.tourSeenAt` (`POST /api/me/tour-seen`), so it
+  follows the person across devices. Its text describes those three pages: update it when they
+  change.
 - `components/StackedBarChart.tsx` is a hand-rolled CSS bar chart, not a charting library —
   `recharts` (both v2 and v3) renders invisible/broken bars in this environment; don't reintroduce it.
 

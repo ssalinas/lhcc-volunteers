@@ -386,6 +386,38 @@ input[type='checkbox'] {
   white-space: nowrap;
 }
 
+/* ---------- First-visit tour (components/WelcomeTour.tsx) ---------- */
+
+/* A light dim, and the card docked at the bottom, so the page being described stays visible. */
+.tour-overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(0, 0, 0, 0.25);
+  z-index: 1500;
+}
+
+.tour-card {
+  width: 100%;
+  max-width: 480px;
+  max-height: 70vh;
+  overflow-y: auto;
+  box-shadow: var(--shadow-lg);
+  line-height: 1.5;
+}
+
+/* Focused on open for screen readers; the ring around the whole card just looks like an error. */
+.tour-card:focus {
+  outline: none;
+}
+
+.tour-card h2 {
+  margin: 0.25rem 0 0.5rem;
+}
+
 /* ---------- Unsaved-changes bar (EventEditor) ---------- */
 
 .unsaved-bar {

@@ -13,6 +13,7 @@ export const userSummarySchema = z.object({
   phone: z.string().nullable().optional(),
   receiveAvailabilityReminders: z.boolean(),
   welcomeEmailSentAt: z.string().datetime().nullable().optional(),
+  tourSeenAt: z.string().datetime().nullable().optional(),
 });
 export type UserSummary = z.infer<typeof userSummarySchema>;
 

@@ -158,7 +158,8 @@ export const occurrencesRoutes: FastifyPluginAsyncZod = async (app) => {
       return candidates.map((c) => ({
         ...c,
         lastServedAt: c.lastServedAt ? c.lastServedAt.toISOString() : null,
-        availabilityStatus: answerFor(c.userId, date),
+        availabilityStatus: answerFor(c.userId, date).status,
+        availabilityComment: answerFor(c.userId, date).comment,
       }));
     },
   );

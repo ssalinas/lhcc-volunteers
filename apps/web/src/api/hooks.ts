@@ -131,6 +131,19 @@ export function useSetAvailabilityForDate(userId?: string) {
   });
 }
 
+export function useSetAvailabilityComment(userId?: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ date, comment }: { date: string; comment: string }) =>
+      api.put<AvailabilityEntry>(`${availabilityBasePath(userId)}/dates/${date}/comment`, { comment }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['availability-grid'] });
+      qc.invalidateQueries({ queryKey: ['occurrences'] });
+      return qc.invalidateQueries({ queryKey: ['availability', userId ?? 'me'] });
+    },
+  });
+}
+
 export function useClearAvailabilityForDate(userId?: string) {
   const qc = useQueryClient();
   return useMutation({
@@ -169,6 +182,15 @@ export function useRespondSetDate(token: string | null) {
   });
 }
 
+export function useRespondSetComment(token: string | null) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ date, comment }: { date: string; comment: string }) =>
+      api.put(`/api/respond/${token}/dates/${date}/comment`, { comment }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['respond', token] }),
+  });
+}
+
 export function useRespondClearDate(token: string | null) {
   const qc = useQueryClient();
   return useMutation({
@@ -198,6 +220,14 @@ export function useUpdateMyPreferences() {
   return useMutation({
     mutationFn: (input: UpdateMyPreferencesInput) => api.patch<UserSummary>('/api/me/preferences', input),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['me'] }),
+  });
+}
+
+export function useMarkTourSeen() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.post<UserSummary>('/api/me/tour-seen'),
+    onSuccess: (me) => qc.setQueryData(['me'], me),
   });
 }
 

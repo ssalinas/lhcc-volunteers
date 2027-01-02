@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "8f65ab26-c688-43c8-931a-ed75d6d19ebe",
+  "id": "bb7eef51-2c51-40dd-9953-6ce80edde735",
   "prevId": "da76c1b3-a717-492e-bd37-b23e1190d8d8",
   "tables": {
     "account": {
@@ -297,13 +297,6 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
-        },
-        "parent_email": {
-          "name": "parent_email",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
         }
       },
       "indexes": {
@@ -587,6 +580,13 @@
           "notNull": true,
           "autoincrement": false,
           "default": "'available'"
+        },
+        "comment": {
+          "name": "comment",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         },
         "created_at": {
           "name": "created_at",
