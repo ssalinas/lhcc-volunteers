@@ -13,12 +13,14 @@ import { requireAdmin, requireAuth } from '../../auth/plugin.js';
 import * as usersService from './service.js';
 import { sendWelcomeEmail } from './welcomeEmail.js';
 import { isMailerConfigured } from '../../lib/mailer.js';
+import { ownEmail } from '../../lib/contact.js';
 import { env } from '../../config/env.js';
 
 function toSummary(u: {
   id: string;
   name: string;
   email: string;
+  parentEmail: string | null;
   role: string;
   active: boolean;
   phone: string | null;
@@ -29,7 +31,8 @@ function toSummary(u: {
   return {
     id: u.id,
     name: u.name,
-    email: u.email,
+    email: ownEmail(u.email),
+    parentEmail: u.parentEmail,
     role: u.role as 'admin' | 'volunteer',
     active: u.active,
     phone: u.phone,
@@ -61,7 +64,7 @@ export const usersRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get('/api/me', async (request) => {
     const session = await requireAuth(request);
     const full = await usersService.getUser(session.user.id);
-    return toSummary(full);
+    return { ...toSummary(full), childNames: await usersService.listChildNames(full.email) };
   });
 
   app.patch(

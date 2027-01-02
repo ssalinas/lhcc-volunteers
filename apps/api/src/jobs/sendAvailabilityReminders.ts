@@ -5,6 +5,7 @@ import { user } from '../db/schema/auth.schema.js';
 import { availabilityReminderCycles, availabilityReminderSends } from '../db/schema/core.schema.js';
 import { getAnsweringTeamNames, getUnsetAvailabilityDates, type AvailabilityGap } from '../modules/scheduling/availabilityGaps.js';
 import { sendMail } from '../lib/mailer.js';
+import { groupByAddress, isOwnAddress, type Contactable } from '../lib/contact.js';
 import { newId } from '../lib/ids.js';
 import { createResponseToken, pruneExpiredResponseTokens, RESPONSE_TOKEN_TTL_DAYS } from '../lib/responseTokens.js';
 import { appUrl, emailButton, emailColors, emailLayout, escapeHtml } from '../lib/emailLayout.js';
@@ -20,6 +21,13 @@ const MAX_REMINDERS = 4;
 // last day still catches on a later day within the same month.
 const KICKOFF_DAY_OF_MONTH = 25;
 
+type Person = Contactable & { id: string; name: string };
+interface PersonWithGaps {
+  u: Person;
+  gaps: AvailabilityGap[];
+}
+type DueReminder = PersonWithGaps & { beforeSend?: () => Promise<unknown> };
+
 interface ReminderLogger {
   info: (obj: Record<string, unknown>, msg: string) => void;
   error?: (obj: unknown, msg: string) => void;
@@ -32,6 +40,71 @@ export interface ReminderCycleResult {
   exhausted: number;
   /** True when an admin has turned automatic reminders off (Reminders page), so nothing was sent. */
   skipped: boolean;
+}
+
+/** One volunteer's question, dates and buttons. `isSelf` is false when a parent is reading about their child. */
+async function buildPersonSection(u: Person, gaps: AvailabilityGap[], isSelf: boolean) {
+  const token = await createResponseToken(u.id);
+  const name = u.name.split(' ')[0] || u.name;
+
+  const byDate = new Map<string, string[]>();
+  for (const g of gaps) {
+    const date = toAppDateKey(g.startAt);
+    const names = byDate.get(date) ?? [];
+    if (!names.includes(g.eventName)) names.push(g.eventName);
+    byDate.set(date, names);
+  }
+  const dates = [...byDate.entries()].sort(([a], [b]) => a.localeCompare(b));
+  const teamNames = await getAnsweringTeamNames(u.id);
+  const owner = isSelf ? 'Your' : `${name}’s`;
+  const teamsHeading = `${owner} ${teamNames.length > 1 ? 'teams' : 'team'}`;
+  const chooseLink = appUrl(`/respond?t=${token}`);
+  const allDates = dates.map(([d]) => d).join(',');
+  const answerLink = (status: 'available' | 'unavailable') => appUrl(`/respond?t=${token}&d=${allDates}&s=${status}`);
+  const label = (date: string) => format(new Date(`${date}T12:00:00Z`), 'EEEE, MMMM d');
+  const several = dates.length > 1;
+
+  const subjectOfQuestion = isSelf ? 'you' : name;
+  const question = `Will ${subjectOfQuestion} be in church on ${several ? 'these dates' : 'this date'}?`;
+  const available = isSelf ? "I'm available" : `${name} is available`;
+  const actions = several
+    ? [
+        { href: answerLink('available'), text: `${available} on all of these`, icon: '✓ ', variant: 'success' as const },
+        { href: chooseLink, text: 'Choose which dates', icon: '', variant: 'secondary' as const },
+      ]
+    : [
+        { href: answerLink('available'), text: available, icon: '✓ ', variant: 'success' as const },
+        {
+          href: answerLink('unavailable'),
+          text: isSelf ? "I'm not available" : `${name} is not available`,
+          icon: '✗ ',
+          variant: 'secondary' as const,
+        },
+      ];
+  const editText = `Edit ${isSelf ? 'my' : `${name}’s`} availability`;
+
+  const teamsHtml =
+    teamNames.length > 0
+      ? `<div style="margin:0 0 16px;padding:12px 16px;background:#e8f3fb;border-left:5px solid ${emailColors.primary};border-radius:8px"><div style="font-size:14px;color:${emailColors.muted}">${escapeHtml(teamsHeading)}</div><div style="font-size:21px;font-weight:bold">${teamNames.map(escapeHtml).join('<br>')}</div></div>`
+      : '';
+  const rows = dates
+    .map(
+      ([date, names]) =>
+        `<tr><td style="padding:12px 0;border-top:1px solid ${emailColors.border}"><div style="font-weight:bold;font-size:18px">${escapeHtml(label(date))}</div><div style="color:${emailColors.muted};font-size:15px">${escapeHtml(names.join(', '))}</div></td></tr>`,
+    )
+    .join('');
+  const datesHtml =
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rows}</table>` +
+    `<div style="margin:6px 0 8px;padding-top:14px;border-top:1px solid ${emailColors.border}">${actions.map((a) => `<div style="margin-bottom:8px">${emailButton(a.href, `${a.icon}${a.text}`, a.variant)}</div>`).join('')}</div>`;
+
+  const textLines = [
+    ...(teamNames.length > 0 ? [`${teamsHeading}: ${teamNames.join(', ')}`, ''] : []),
+    ...dates.map(([date, names]) => `${label(date)} (${names.join(', ')})`),
+    '',
+    ...actions.map((a) => `${a.text}: ${a.href}`),
+  ];
+
+  return { name, question, teamsHtml, datesHtml, textLines, editText, editLink: chooseLink };
 }
 
 /**
@@ -49,75 +122,83 @@ export interface ReminderCycleResult {
  * in; once the token expires, that page's "Sign in" leads to the Availability page.
  *
  * Wording avoids "serve", which some volunteers read as serving communion.
+ *
+ * `people` are the volunteers with unanswered dates who are reached at `address`: usually just
+ * the person themselves, but a parent's email also covers their children (lib/contact.ts). Each
+ * gets their own section, teams and buttons, so one email answers for the whole family.
  */
-async function renderReminderEmail(u: { id: string; name: string }, gaps: AvailabilityGap[]) {
-  const token = await createResponseToken(u.id);
-  const firstName = u.name.split(' ')[0] || u.name;
+async function renderReminderEmail(address: string, people: PersonWithGaps[]) {
+  // The person whose address this is comes first.
+  const household = [...people].sort((a, b) => Number(isOwnAddress(b.u, address)) - Number(isOwnAddress(a.u, address)));
+  const owner = isOwnAddress(household[0].u, address) ? household[0].u : null;
+  const justMe = owner !== null && household.length === 1;
+  const sections = await Promise.all(household.map((p) => buildPersonSection(p.u, p.gaps, p.u === owner)));
 
-  const byDate = new Map<string, string[]>();
-  for (const g of gaps) {
-    const date = toAppDateKey(g.startAt);
-    const names = byDate.get(date) ?? [];
-    if (!names.includes(g.eventName)) names.push(g.eventName);
-    byDate.set(date, names);
-  }
-  const dates = [...byDate.entries()].sort(([a], [b]) => a.localeCompare(b));
-  const teamNames = await getAnsweringTeamNames(u.id);
-  const teamsHeading = teamNames.length > 1 ? 'Your teams' : 'Your team';
-  const chooseLink = appUrl(`/respond?t=${token}`);
-  const allDates = dates.map(([d]) => d).join(',');
-  const answerLink = (status: 'available' | 'unavailable') => appUrl(`/respond?t=${token}&d=${allDates}&s=${status}`);
-  const label = (date: string) => format(new Date(`${date}T12:00:00Z`), 'EEEE, MMMM d');
-  const several = dates.length > 1;
+  const greeting = `Hi ${owner ? owner.name.split(' ')[0] || owner.name : 'there'},`;
+  const replyNote = 'Please use the buttons above.';
+  const editPrompt = 'Want to change an answer later, or look further ahead?';
+  const stopNote = owner
+    ? 'You can stop these reminders from the Availability page after signing in.'
+    : 'To stop these reminders, ask the church office.';
+  const expiryNote = `These buttons are just for ${justMe ? 'you' : 'your family'} and work for ${RESPONSE_TOKEN_TTL_DAYS} days. ${stopNote}`;
+  const editHtml = (s: (typeof sections)[number]) => `<div>${emailButton(s.editLink, s.editText, 'primary')}</div>`;
+  const replyHtml = `<p style="margin:20px 0 0;padding:12px 14px;background:#fdf1d6;border-radius:8px;font-size:15px"><strong>${replyNote}</strong> Replying to this email does not update the schedule.</p>`;
 
-  const question = several ? 'Will you be in church on these dates?' : 'Will you be in church on this date?';
-  const actions = several
-    ? [
-        { href: answerLink('available'), text: "I'm available on all of these", icon: '✓ ', variant: 'success' as const },
-        { href: chooseLink, text: 'Choose which dates', icon: '', variant: 'secondary' as const },
-      ]
-    : [
-        { href: answerLink('available'), text: "I'm available", icon: '✓ ', variant: 'success' as const },
-        { href: answerLink('unavailable'), text: "I'm not available", icon: '✗ ', variant: 'secondary' as const },
-      ];
-
-  const rows = dates
-    .map(
-      ([date, names]) =>
-        `<tr><td style="padding:12px 0;border-top:1px solid ${emailColors.border}"><div style="font-weight:bold;font-size:18px">${escapeHtml(label(date))}</div><div style="color:${emailColors.muted};font-size:15px">${escapeHtml(names.join(', '))}</div></td></tr>`,
-    )
-    .join('');
+  const body = justMe
+    ? sections[0].teamsHtml +
+      `<p style="margin:0 0 16px"><strong>${escapeHtml(sections[0].question)}</strong> Tap a button below to answer — no password needed.</p>` +
+      sections[0].datesHtml +
+      replyHtml +
+      `<p style="margin:20px 0 6px;font-size:15px">${editPrompt}</p>` +
+      editHtml(sections[0])
+    : `<p style="margin:0 0 16px">Tap the buttons below to answer — no password needed.</p>` +
+      sections
+        .map(
+          (s) =>
+            `<div style="margin:0 0 24px;padding-top:16px;border-top:3px solid ${emailColors.border}"><p style="margin:0 0 12px;font-size:20px"><strong>${escapeHtml(s.question)}</strong></p>` +
+            s.teamsHtml +
+            s.datesHtml +
+            editHtml(s) +
+            `</div>`,
+        )
+        .join('') +
+      replyHtml;
 
   const html = emailLayout(
-    `<p style="margin:0 0 12px">Hi ${escapeHtml(firstName)},</p>` +
-      (teamNames.length > 0
-        ? `<div style="margin:0 0 16px;padding:12px 16px;background:#e8f3fb;border-left:5px solid ${emailColors.primary};border-radius:8px"><div style="font-size:14px;color:${emailColors.muted}">${teamsHeading}</div><div style="font-size:21px;font-weight:bold">${teamNames.map(escapeHtml).join('<br>')}</div></div>`
-        : '') +
-      `<p style="margin:0 0 16px"><strong>${question}</strong> Tap a button below to answer — no password needed.</p>` +
-      `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rows}</table>` +
-      `<div style="margin:6px 0 8px;padding-top:14px;border-top:1px solid ${emailColors.border}">${actions.map((a) => `<div style="margin-bottom:8px">${emailButton(a.href, `${a.icon}${a.text}`, a.variant)}</div>`).join('')}</div>` +
-      `<p style="margin:20px 0 0;padding:12px 14px;background:#fdf1d6;border-radius:8px;font-size:15px"><strong>Please use the buttons above.</strong> Replying to this email does not update the schedule.</p>` +
-      `<p style="margin:20px 0 6px;font-size:15px">Want to change an answer later, or look further ahead?</p>` +
-      `<div>${emailButton(chooseLink, 'Edit my availability', 'primary')}</div>` +
-      `<p style="margin:16px 0 0;font-size:13px;color:${emailColors.muted}">These buttons are just for you and work for ${RESPONSE_TOKEN_TTL_DAYS} days. You can stop these reminders from the Availability page after signing in.</p>`,
+    `<p style="margin:0 0 12px">${escapeHtml(greeting)}</p>` +
+      body +
+      `<p style="margin:16px 0 0;font-size:13px;color:${emailColors.muted}">${expiryNote}</p>`,
   );
 
   const text = [
-    `Hi ${firstName},`,
+    greeting,
     '',
-    ...(teamNames.length > 0 ? [`${teamsHeading}: ${teamNames.join(', ')}`, ''] : []),
-    `${question} Open a link below to answer — no password needed.`,
+    'Open a link below to answer — no password needed.',
     '',
-    ...dates.map(([date, names]) => `${label(date)} (${names.join(', ')})`),
-    '',
-    ...actions.map((a) => `${a.text}: ${a.href}`),
-    '',
+    ...sections.flatMap((s) => [s.question, '', ...s.textLines, `${s.editText}: ${s.editLink}`, '']),
     'Please use the links above. Replying to this email does not update the schedule.',
-    '',
-    `Edit my availability: ${chooseLink}`,
   ].join('\n');
 
-  return { subject: 'Will you be in church? Tap to answer', html, text };
+  const who = owner && household.length === 1 ? 'you' : household.length === 1 ? sections[0].name : 'your family';
+  return { subject: `Will ${who} be in church? Tap to answer`, html, text };
+}
+
+/**
+ * Sends one email per address covering everyone in `due` who is reached there. `beforeSend` runs
+ * once per volunteer, ahead of the first email that mentions them.
+ */
+async function sendReminderEmails(due: DueReminder[]) {
+  const recorded = new Set<string>();
+  for (const [address, group] of groupByAddress(due, (d) => d.u)) {
+    const people = [...new Map(group.map((d) => [d.u.id, d])).values()];
+    for (const d of group) {
+      await d.beforeSend?.();
+      d.beforeSend = undefined;
+      recorded.add(d.u.id);
+    }
+    await sendMail({ to: address, ...(await renderReminderEmail(address, people)) });
+  }
+  return recorded.size;
 }
 
 /**
@@ -147,6 +228,9 @@ export async function runAvailabilityReminderCycle(logger?: ReminderLogger): Pro
     return { ...result, skipped: true };
   }
 
+  // Collected first and sent together, so a family gets one email.
+  const due: DueReminder[] = [];
+
   if (dayOfMonth >= KICKOFF_DAY_OF_MONTH) {
     const activeUsers = await db.query.user.findMany({
       where: and(eq(user.active, true), eq(user.receiveAvailabilityReminders, true)),
@@ -161,14 +245,18 @@ export async function runAvailabilityReminderCycle(logger?: ReminderLogger): Pro
       const gaps = await getUnsetAvailabilityDates(u.id, today, windowEnd);
       if (gaps.length === 0) continue;
 
-      await db.insert(availabilityReminderCycles).values({
-        id: newId(),
-        userId: u.id,
-        cycleMonth,
-        remindersSent: 1,
-        lastSentAt: today,
+      due.push({
+        u,
+        gaps,
+        beforeSend: () =>
+          db.insert(availabilityReminderCycles).values({
+            id: newId(),
+            userId: u.id,
+            cycleMonth,
+            remindersSent: 1,
+            lastSentAt: today,
+          }),
       });
-      await sendMail({ to: u.email, ...(await renderReminderEmail(u, gaps)) });
       result.kickoffsSent++;
     }
   }
@@ -195,14 +283,20 @@ export async function runAvailabilityReminderCycle(logger?: ReminderLogger): Pro
 
     const remindersSent = cycle.remindersSent + 1;
     const exhausted = remindersSent >= MAX_REMINDERS;
-    await db
-      .update(availabilityReminderCycles)
-      .set({ remindersSent, lastSentAt: today, exhaustedAt: exhausted ? today : null })
-      .where(eq(availabilityReminderCycles.id, cycle.id));
-    await sendMail({ to: cycle.user.email, ...(await renderReminderEmail(cycle.user, gaps)) });
+    due.push({
+      u: cycle.user,
+      gaps,
+      beforeSend: () =>
+        db
+          .update(availabilityReminderCycles)
+          .set({ remindersSent, lastSentAt: today, exhaustedAt: exhausted ? today : null })
+          .where(eq(availabilityReminderCycles.id, cycle.id)),
+    });
     result.followupsSent++;
     if (exhausted) result.exhausted++;
   }
+
+  await sendReminderEmails(due);
 
   const totalSent = result.kickoffsSent + result.followupsSent;
   if (totalSent > 0) {
@@ -225,13 +319,13 @@ export async function sendAvailabilityRemindersNow(logger?: ReminderLogger): Pro
   const activeUsers = await db.query.user.findMany({
     where: and(eq(user.active, true), eq(user.receiveAvailabilityReminders, true)),
   });
-  let remindersSent = 0;
+  const due: DueReminder[] = [];
   for (const u of activeUsers) {
     const gaps = await getUnsetAvailabilityDates(u.id, today, windowEnd);
-    if (gaps.length === 0) continue;
-    await sendMail({ to: u.email, ...(await renderReminderEmail(u, gaps)) });
-    remindersSent++;
+    if (gaps.length > 0) due.push({ u, gaps });
   }
+  // Counts volunteers reminded, not emails: a parent's one email can cover several.
+  const remindersSent = await sendReminderEmails(due);
 
   if (remindersSent > 0) {
     await db.insert(availabilityReminderSends).values({ id: newId(), remindersSent, triggeredBy: 'manual' });

@@ -26,6 +26,9 @@ export const user = sqliteTable('user', {
   // When this person finished or skipped the first-visit tour (web components/WelcomeTour.tsx).
   // Null = show it. App-only — not a better-auth additionalField.
   tourSeenAt: integer('tour_seen_at', { mode: 'timestamp' }),
+  // Set for a child: volunteer emails about them also go here (lib/contact.ts). Not unique, so
+  // siblings can share it. A child with no address of their own has a placeholder in `email`.
+  parentEmail: text('parent_email'),
 });
 
 export const session = sqliteTable('session', {

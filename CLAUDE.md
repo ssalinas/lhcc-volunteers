@@ -262,6 +262,16 @@ replaces that date (e.g. a time change). `components/Tags.tsx` has the chips and
 wait for EventEditor's Save; date tags save immediately (occurrence page and Batch Schedule).
 Emails don't include tags.
 
+**Children.** `user.email` is unique (it's the sign-in key), so a child who shares a parent's
+address has `user.parentEmail` set and, until they have their own, a placeholder
+`<id>@no-email.invalid` in `email`. `lib/contact.ts` is the only place that knows this: send to
+`addressesFor(user)` / `groupByAddress()` (never `user.email` directly) and expose
+`ownEmail(user.email)` (null for the placeholder) in API responses. Reminder and schedule emails
+are one per address, with a section, buttons and token per family member, so a parent gets one
+email for themselves and their children; a child with their own address also gets their own.
+Admins edit both addresses on the Users page ("Edit emails"); a sign-in address can only be
+changed for a child or when it's missing.
+
 `teams` / `team_memberships` are separate from all of the above. `DELETE /api/teams/:id`
 (`teams/service.ts::removeTeam`) refuses (409, naming the events) while any role template or
 upcoming occurrence's role uses the team; otherwise it hard-deletes, or — if past
@@ -344,7 +354,8 @@ occurrence DTO that volunteers can read.
   on one page.
 - `components/WelcomeTour.tsx` is the skippable first-visit tour (Calendar → Availability → Teams)
   for non-admins. Finishing or skipping it sets `user.tourSeenAt` (`POST /api/me/tour-seen`), so it
-  follows the person across devices. Its text describes those three pages: update it when they
+  follows the person across devices. Parents (`childNames` on `/api/me`) get an extra note on the
+  Availability step, since children are answered for from the emails. Its text describes those three pages: update it when they
   change.
 - `components/StackedBarChart.tsx` is a hand-rolled CSS bar chart, not a charting library —
   `recharts` (both v2 and v3) renders invisible/broken bars in this environment; don't reintroduce it.

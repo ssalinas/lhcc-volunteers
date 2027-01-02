@@ -24,7 +24,7 @@ export type CreateVolunteerRoleInput = z.infer<typeof createVolunteerRoleSchema>
 export const eligibleCandidateSchema = z.object({
   userId: idSchema,
   name: z.string(),
-  email: z.string().email(),
+  email: z.string().email().nullable(),
   assignmentCountInWindow: z.number().int().nonnegative(),
   lastServedAt: z.string().datetime().nullable(),
   alreadyUsedInOccurrence: z.boolean(),

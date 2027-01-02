@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { createTeamSchema, updateTeamSchema, idSchema } from '@lhcc/shared';
 import { requireAdmin, requireAuth } from '../../auth/plugin.js';
 import * as teamsService from './service.js';
+import { ownEmail } from '../../lib/contact.js';
 
 function toTeamDto(t: {
   id: string;
@@ -32,6 +33,7 @@ function toMemberDto(m: {
   joinedAt: Date;
   userName: string;
   userEmail: string;
+  userParentEmail: string | null;
   userRole: string;
   userActive: boolean;
   userPhone: string | null;
@@ -43,7 +45,8 @@ function toMemberDto(m: {
     user: {
       id: m.userId,
       name: m.userName,
-      email: m.userEmail,
+      email: ownEmail(m.userEmail),
+      parentEmail: m.userParentEmail,
       role: m.userRole as 'admin' | 'volunteer',
       active: m.userActive,
       phone: m.userPhone,
