@@ -2,7 +2,14 @@ import { useMemo, useState } from 'react';
 import { addDays, format } from 'date-fns';
 import { toAppDateKey } from '@lhcc/shared';
 import type { AvailabilityStatus } from '@lhcc/shared';
-import { useOccurrences, useAvailabilityFor, useSetAvailabilityForDate, useClearAvailabilityForDate } from '../api/hooks.js';
+import {
+  useOccurrences,
+  useAvailabilityFor,
+  useSetAvailabilityForDate,
+  useClearAvailabilityForDate,
+  useSetAvailabilityComment,
+} from '../api/hooks.js';
+import { AvailabilityNote } from './AvailabilityNote.js';
 
 const HORIZON_DAYS = 120; // "next 4 months at maximum" — the automated reminder only nags about
 // the next 2 (jobs/sendAvailabilityReminders.ts), so filling in further ahead means fewer trips.
@@ -21,6 +28,7 @@ export function AvailabilityDateList({ userId }: { userId?: string }) {
   const { data: entries, isLoading: entriesLoading } = useAvailabilityFor(userId);
   const setForDate = useSetAvailabilityForDate(userId);
   const clearForDate = useClearAvailabilityForDate(userId);
+  const setComment = useSetAvailabilityComment(userId);
   const [page, setPage] = useState(0);
 
   const dates = useMemo(() => {
@@ -36,12 +44,12 @@ export function AvailabilityDateList({ userId }: { userId?: string }) {
       .sort((a, b) => a.date.localeCompare(b.date));
   }, [occurrences]);
 
-  const statusByDate = useMemo(() => {
-    const map = new Map<string, AvailabilityStatus>();
+  const answerByDate = useMemo(() => {
+    const map = new Map<string, { status: AvailabilityStatus; comment: string | null }>();
     for (const { date } of dates) {
       const covering = (entries ?? []).filter((e) => e.startDate <= date && date <= e.endDate);
-      const status = covering.find((e) => e.status === 'unavailable')?.status ?? covering[0]?.status;
-      if (status) map.set(date, status);
+      const answer = covering.find((e) => e.status === 'unavailable') ?? covering[0];
+      if (answer) map.set(date, answer);
     }
     return map;
   }, [dates, entries]);
@@ -50,7 +58,9 @@ export function AvailabilityDateList({ userId }: { userId?: string }) {
   const pageDates = dates.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE);
 
   function toggle(date: string, status: AvailabilityStatus) {
-    if (statusByDate.get(date) === status) {
+    const current = answerByDate.get(date);
+    if (current?.status === status) {
+      if (current.comment && !confirm('Clear your answer? The note for this date will be removed too.')) return;
       clearForDate.mutate(date);
     } else {
       setForDate.mutate({ date, status });
@@ -67,7 +77,9 @@ export function AvailabilityDateList({ userId }: { userId?: string }) {
     <div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
         {pageDates.map(({ date, eventNames }) => {
-          const status = statusByDate.get(date);
+          const answer = answerByDate.get(date);
+          const status = answer?.status;
+          const label = format(new Date(`${date}T00:00:00`), 'EEE, MMM d');
           return (
             <div
               key={date}
@@ -82,7 +94,7 @@ export function AvailabilityDateList({ userId }: { userId?: string }) {
               }}
             >
               <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.5rem', flexWrap: 'wrap' }}>
-                <span style={{ fontWeight: 600 }}>{format(new Date(`${date}T00:00:00`), 'EEE, MMM d')}</span>
+                <span style={{ fontWeight: 600 }}>{label}</span>
                 <span style={{ color: 'var(--color-text-faint)', fontSize: '0.8rem' }}>{eventNames.join(', ')}</span>
               </div>
               <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
@@ -94,6 +106,15 @@ export function AvailabilityDateList({ userId }: { userId?: string }) {
                 </ToggleButton>
                 {!status && <span style={{ color: 'var(--color-text-faint)', fontSize: '0.8rem' }}>Not yet responded</span>}
               </div>
+              {answer && (
+                <div style={{ flexBasis: '100%', display: 'flex', flexDirection: 'column' }}>
+                  <AvailabilityNote
+                    dateLabel={label}
+                    note={answer.comment}
+                    onSave={(comment) => setComment.mutateAsync({ date, comment })}
+                  />
+                </div>
+              )}
             </div>
           );
         })}

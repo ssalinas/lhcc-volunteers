@@ -136,6 +136,7 @@ export const availability = sqliteTable(
     status: text('status', { enum: ['available', 'unavailable'] })
       .notNull()
       .default('available'),
+    comment: text('comment'),
     createdAt: integer('created_at', { mode: 'timestamp' })
       .notNull()
       .default(sql`(unixepoch())`),
