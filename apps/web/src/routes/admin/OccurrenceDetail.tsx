@@ -320,7 +320,8 @@ function AssignPicker({
         value=""
         disabled={createAssignment.isPending}
         onChange={(e) => e.target.value && assign(e.target.value)}
-        style={{ flex: 1 }}
+        // Without minWidth 0 the longest option sets the width and pushes the page wider than a phone.
+        style={{ flex: 1, minWidth: 0 }}
         aria-label={`Assign someone to ${roleName}`}
       >
         <option value="">{createAssignment.isPending ? 'Saving…' : '+ Assign a volunteer (saves right away)'}</option>

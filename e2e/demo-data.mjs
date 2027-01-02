@@ -36,7 +36,7 @@ export async function seedDemoData() {
   cookie = (await signInCookies(ADMIN)).map((c) => `${c.name}=${c.value}`).join('; ');
   const people = [];
   for (const name of [VOLUNTEER.name, 'Ben Bass', 'Cara Keys', 'Dan Drums', 'Bartholomew Featherstonehaugh-Worthington']) {
-    const email = name === VOLUNTEER.name ? VOLUNTEER.email : `${name.split(' ')[0].toLowerCase()}@example.com`;
+    const email = name === VOLUNTEER.name ? VOLUNTEER.email : `${name.toLowerCase().replaceAll(' ', '.')}@example.com`;
     people.push(await call('POST', '/api/admin/users', { name, email, password: VOLUNTEER.password }));
   }
   const band = await call('POST', '/api/teams', { name: 'Worship Band' });
