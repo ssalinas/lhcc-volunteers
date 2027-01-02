@@ -17,7 +17,7 @@ const STEPS = [
   {
     path: '/availability',
     title: 'Availability',
-    body: "For each date, tap Available or Unavailable. Your answer saves right away. If you don't answer, you won't be scheduled for that date.",
+    body: "For each date, tap Available or Unavailable. Your answer saves right away, and you can add a note, like 'I have to leave early'. If you don't answer, you won't be scheduled for that date.",
   },
   {
     path: '/teams',

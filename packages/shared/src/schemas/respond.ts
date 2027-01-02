@@ -7,6 +7,7 @@ export const respondDateSchema = z.object({
   date: z.string().date(),
   eventNames: z.array(z.string()),
   status: availabilityStatusEnum.nullable(),
+  comment: z.string().nullable(),
 });
 export type RespondDate = z.infer<typeof respondDateSchema>;
 
@@ -23,6 +24,8 @@ export type RespondAssignment = z.infer<typeof respondAssignmentSchema>;
 export const respondPageSchema = z.object({
   firstName: z.string(),
   email: z.string(),
+  /** The teams this person is answering for (see getAnsweringTeamNames). */
+  teamNames: z.array(z.string()),
   /** Upcoming, non-declined assignments — so the email link doubles as "my schedule" without signing in. */
   assignments: z.array(respondAssignmentSchema),
   dates: z.array(respondDateSchema),
@@ -39,6 +42,8 @@ export const availabilityGridSchema = z.object({
       name: z.string(),
       /** Only dates where one of the user's teams is needed. Missing key = not relevant to them. */
       statuses: z.record(z.string(), availabilityStatusEnum.nullable()),
+      /** Notes by date; only dates that have one. */
+      comments: z.record(z.string(), z.string()),
     }),
   ),
 });

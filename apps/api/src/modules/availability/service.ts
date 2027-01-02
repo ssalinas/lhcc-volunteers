@@ -2,6 +2,7 @@ import { eq, asc, and } from 'drizzle-orm';
 import type { AvailabilityStatus } from '@lhcc/shared';
 import { db } from '../../db/client.js';
 import { availability } from '../../db/schema/core.schema.js';
+import { NotFoundError } from '../../lib/http-errors.js';
 import { newId } from '../../lib/ids.js';
 
 export async function listForUser(userId: string) {
@@ -29,6 +30,17 @@ export async function setAvailabilityForDate(userId: string, date: string, statu
     .values({ id: newId(), userId, startDate: date, endDate: date, status })
     .returning();
   return created;
+}
+
+/** Sets or removes the note on an already-answered date. */
+export async function setCommentForDate(userId: string, date: string, comment: string) {
+  const [updated] = await db
+    .update(availability)
+    .set({ comment: comment || null })
+    .where(and(eq(availability.userId, userId), eq(availability.startDate, date), eq(availability.endDate, date)))
+    .returning();
+  if (!updated) throw new NotFoundError('Answer that date before adding a note.');
+  return updated;
 }
 
 /** Clears (deletes) the single-day availability entry for `date`, if any — back to "hasn't responded". */

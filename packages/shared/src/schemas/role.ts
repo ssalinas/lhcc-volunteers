@@ -32,5 +32,6 @@ export const eligibleCandidateSchema = z.object({
   recentlyServedSameEvent: z.boolean(),
   /** Three-way answer for the occurrence's date (`available` above is just "=== 'available'"). */
   availabilityStatus: availabilityStatusEnum.nullable().optional(),
+  availabilityComment: z.string().nullable().optional(),
 });
 export type EligibleCandidate = z.infer<typeof eligibleCandidateSchema>;

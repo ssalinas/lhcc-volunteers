@@ -3,7 +3,7 @@ import { eq, and, isNull } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { user } from '../db/schema/auth.schema.js';
 import { availabilityReminderCycles, availabilityReminderSends } from '../db/schema/core.schema.js';
-import { getUnsetAvailabilityDates, type AvailabilityGap } from '../modules/scheduling/availabilityGaps.js';
+import { getAnsweringTeamNames, getUnsetAvailabilityDates, type AvailabilityGap } from '../modules/scheduling/availabilityGaps.js';
 import { sendMail } from '../lib/mailer.js';
 import { newId } from '../lib/ids.js';
 import { createResponseToken, pruneExpiredResponseTokens, RESPONSE_TOKEN_TTL_DAYS } from '../lib/responseTokens.js';
@@ -44,6 +44,10 @@ export interface ReminderCycleResult {
  * login; the reply-doesn't-count note is there for the same reason. Buttons never save on click,
  * because email security scanners "visit" every link in a message.
  *
+ * The person's teams sit in a box above the question so they know what they're answering for.
+ * "Edit my availability" opens the same login-free page, so it works for someone who can't sign
+ * in; once the token expires, that page's "Sign in" leads to the Availability page.
+ *
  * Wording avoids "serve", which some volunteers read as serving communion.
  */
 async function renderReminderEmail(u: { id: string; name: string }, gaps: AvailabilityGap[]) {
@@ -58,6 +62,8 @@ async function renderReminderEmail(u: { id: string; name: string }, gaps: Availa
     byDate.set(date, names);
   }
   const dates = [...byDate.entries()].sort(([a], [b]) => a.localeCompare(b));
+  const teamNames = await getAnsweringTeamNames(u.id);
+  const teamsHeading = teamNames.length > 1 ? 'Your teams' : 'Your team';
   const chooseLink = appUrl(`/respond?t=${token}`);
   const allDates = dates.map(([d]) => d).join(',');
   const answerLink = (status: 'available' | 'unavailable') => appUrl(`/respond?t=${token}&d=${allDates}&s=${status}`);
@@ -84,16 +90,22 @@ async function renderReminderEmail(u: { id: string; name: string }, gaps: Availa
 
   const html = emailLayout(
     `<p style="margin:0 0 12px">Hi ${escapeHtml(firstName)},</p>` +
+      (teamNames.length > 0
+        ? `<div style="margin:0 0 16px;padding:12px 16px;background:#e8f3fb;border-left:5px solid ${emailColors.primary};border-radius:8px"><div style="font-size:14px;color:${emailColors.muted}">${teamsHeading}</div><div style="font-size:21px;font-weight:bold">${teamNames.map(escapeHtml).join('<br>')}</div></div>`
+        : '') +
       `<p style="margin:0 0 16px"><strong>${question}</strong> Tap a button below to answer — no password needed.</p>` +
       `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rows}</table>` +
       `<div style="margin:6px 0 8px;padding-top:14px;border-top:1px solid ${emailColors.border}">${actions.map((a) => `<div style="margin-bottom:8px">${emailButton(a.href, `${a.icon}${a.text}`, a.variant)}</div>`).join('')}</div>` +
       `<p style="margin:20px 0 0;padding:12px 14px;background:#fdf1d6;border-radius:8px;font-size:15px"><strong>Please use the buttons above.</strong> Replying to this email does not update the schedule.</p>` +
+      `<p style="margin:20px 0 6px;font-size:15px">Want to change an answer later, or look further ahead?</p>` +
+      `<div>${emailButton(chooseLink, 'Edit my availability', 'primary')}</div>` +
       `<p style="margin:16px 0 0;font-size:13px;color:${emailColors.muted}">These buttons are just for you and work for ${RESPONSE_TOKEN_TTL_DAYS} days. You can stop these reminders from the Availability page after signing in.</p>`,
   );
 
   const text = [
     `Hi ${firstName},`,
     '',
+    ...(teamNames.length > 0 ? [`${teamsHeading}: ${teamNames.join(', ')}`, ''] : []),
     `${question} Open a link below to answer — no password needed.`,
     '',
     ...dates.map(([date, names]) => `${label(date)} (${names.join(', ')})`),
@@ -101,6 +113,8 @@ async function renderReminderEmail(u: { id: string; name: string }, gaps: Availa
     ...actions.map((a) => `${a.text}: ${a.href}`),
     '',
     'Please use the links above. Replying to this email does not update the schedule.',
+    '',
+    `Edit my availability: ${chooseLink}`,
   ].join('\n');
 
   return { subject: 'Will you be in church? Tap to answer', html, text };

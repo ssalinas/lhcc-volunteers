@@ -2,10 +2,10 @@ import { mergeTags } from '@lhcc/shared';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { addDays } from 'date-fns';
-import { setAvailabilityStatusSchema } from '@lhcc/shared';
+import { setAvailabilityStatusSchema, setAvailabilityCommentSchema } from '@lhcc/shared';
 import { resolveResponseToken } from '../../lib/responseTokens.js';
 import { NotFoundError } from '../../lib/http-errors.js';
-import { getRelevantAvailabilityDates } from '../scheduling/availabilityGaps.js';
+import { getAnsweringTeamNames, getRelevantAvailabilityDates } from '../scheduling/availabilityGaps.js';
 import * as availabilityService from '../availability/service.js';
 import * as assignmentsService from '../assignments/service.js';
 
@@ -32,7 +32,8 @@ export const respondRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get('/api/respond/:token', { schema: { params: tokenParam } }, async (request) => {
     const u = await userForToken(request.params.token);
     const now = new Date();
-    const [dates, mine] = await Promise.all([
+    const [teamNames, dates, mine] = await Promise.all([
+      getAnsweringTeamNames(u.id),
       getRelevantAvailabilityDates(u.id, now, addDays(now, RESPOND_HORIZON_DAYS)),
       assignmentsService.listMine(u.id),
     ]);
@@ -47,7 +48,7 @@ export const respondRoutes: FastifyPluginAsyncZod = async (app) => {
         startAt: a.volunteerRole.occurrence.startAt.toISOString(),
         location: a.volunteerRole.occurrence.locationOverride ?? a.volunteerRole.occurrence.event.location,
       }));
-    return { firstName: u.name.split(' ')[0] || u.name, email: u.email, assignments, dates };
+    return { firstName: u.name.split(' ')[0] || u.name, email: u.email, teamNames, assignments, dates };
   });
 
   app.put(
@@ -56,6 +57,16 @@ export const respondRoutes: FastifyPluginAsyncZod = async (app) => {
     async (request) => {
       const u = await userForToken(request.params.token);
       await availabilityService.setAvailabilityForDate(u.id, request.params.date, request.body.status);
+      return { ok: true };
+    },
+  );
+
+  app.put(
+    '/api/respond/:token/dates/:date/comment',
+    { schema: { params: tokenDateParam, body: setAvailabilityCommentSchema } },
+    async (request) => {
+      const u = await userForToken(request.params.token);
+      await availabilityService.setCommentForDate(u.id, request.params.date, request.body.comment);
       return { ok: true };
     },
   );

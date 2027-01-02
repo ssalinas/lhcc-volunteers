@@ -24,6 +24,7 @@ export interface RelevantAvailabilityDate {
   date: string;
   eventNames: string[];
   status: 'available' | 'unavailable' | null;
+  comment: string | null;
 }
 
 /**
@@ -47,9 +48,27 @@ async function loadRelevantOccurrences(userId: string, from: Date, to: Date) {
     .map((occurrence) => {
       const date = toAppDateKey(occurrence.startAt);
       const covering = myAvailability.filter((a) => a.startDate <= date && date <= a.endDate);
-      const status = covering.find((a) => a.status === 'unavailable')?.status ?? covering[0]?.status ?? null;
-      return { occurrence, date, status };
+      const answer = covering.find((a) => a.status === 'unavailable') ?? covering[0];
+      return { occurrence, date, status: answer?.status ?? null, comment: answer?.comment ?? null };
     });
+}
+
+/**
+ * The team names shown to a volunteer as what they're answering for (reminder email and /respond
+ * page). "All Volunteers" includes everyone, so it's only named for someone on no other team.
+ * The Availability page applies the same rule client-side (components/AnsweringFor.tsx).
+ */
+export async function getAnsweringTeamNames(userId: string): Promise<string[]> {
+  const [mine, systemTeams] = await Promise.all([
+    db
+      .select({ name: teams.name })
+      .from(teamMemberships)
+      .innerJoin(teams, eq(teams.id, teamMemberships.teamId))
+      .where(and(eq(teamMemberships.userId, userId), eq(teams.active, true)))
+      .orderBy(teams.name),
+    db.select({ name: teams.name }).from(teams).where(eq(teams.isSystemTeam, true)),
+  ]);
+  return (mine.length > 0 ? mine : systemTeams).map((t) => t.name);
 }
 
 /**
@@ -68,8 +87,8 @@ export async function getUnsetAvailabilityDates(userId: string, from: Date, to: 
 export async function getRelevantAvailabilityDates(userId: string, from: Date, to: Date): Promise<RelevantAvailabilityDate[]> {
   const relevant = await loadRelevantOccurrences(userId, from, to);
   const byDate = new Map<string, RelevantAvailabilityDate>();
-  for (const { occurrence, date, status } of relevant) {
-    const entry = byDate.get(date) ?? { date, eventNames: [], status };
+  for (const { occurrence, date, status, comment } of relevant) {
+    const entry = byDate.get(date) ?? { date, eventNames: [], status, comment };
     if (!entry.eventNames.includes(occurrence.event.name)) entry.eventNames.push(occurrence.event.name);
     byDate.set(date, entry);
   }
@@ -109,12 +128,15 @@ export async function getAvailabilityGrid(from: Date, to: Date) {
       const myTeams = new Set([...memberships.filter((m) => m.userId === u.id).map((m) => m.teamId), ...systemTeamIds]);
       const mine = rows.filter((a) => a.userId === u.id);
       const statuses: Record<string, 'available' | 'unavailable' | null> = {};
+      const comments: Record<string, string> = {};
       for (const d of dates) {
         if (![...d.teamIds].some((t) => myTeams.has(t))) continue;
         const covering = mine.filter((a) => a.startDate <= d.date && d.date <= a.endDate);
-        statuses[d.date] = covering.find((a) => a.status === 'unavailable')?.status ?? covering[0]?.status ?? null;
+        const answer = covering.find((a) => a.status === 'unavailable') ?? covering[0];
+        statuses[d.date] = answer?.status ?? null;
+        if (answer?.comment) comments[d.date] = answer.comment;
       }
-      return { userId: u.id, name: u.name, statuses };
+      return { userId: u.id, name: u.name, statuses, comments };
     }),
   };
 }

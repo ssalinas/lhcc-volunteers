@@ -174,6 +174,9 @@ frontend hook together.
   nothing else, and resolves to nothing for an inactive user. The email buttons carry the answer
   as `?d=<dates>&s=<status>`, but `/respond` shows a one-tap confirm instead of saving on page
   load — email security scanners open every link, so saving on GET would answer for people.
+  The reminder email also has an "Edit my availability" button to the same token page (no sign-in
+  needed), and names the person's teams (`getAnsweringTeamNames`: "All Volunteers" only if they're
+  on no other), as do `/respond` and `/availability` (`components/AnsweringFor.tsx`).
   `GET /api/respond/:token` also returns the person's upcoming assignments, so the link in
   schedule-notification emails doubles as a no-login "my schedule" page. Exists because volunteers were
   replying to the email instead of clicking through to a page that required a login.
@@ -247,7 +250,11 @@ every active user as a member. Assign a role to this team when it can be filled 
 `availability` rows are single-day (`startDate === endDate`), upserted per date via
 `PUT /api/availability/(me|:userId)/dates/:date` — not a freeform date-range picker. No row for a
 date means "hasn't responded," which is treated as unavailable but is distinguishable in the UI
-from an explicit `status: 'unavailable'`.
+from an explicit `status: 'unavailable'`. A row may carry a volunteer's `comment` for that date ("have to
+leave early"), set only on an answered date via `PUT .../dates/:date/comment` (me, admin, and
+`/api/respond` variants); changing the status keeps it, clearing the answer deletes it. It's shown
+only through admin endpoints (schedule grid, eligible candidates, availability grid), never on the
+occurrence DTO that volunteers can read.
 
 ### Frontend structure (`apps/web/src`)
 
