@@ -18,6 +18,8 @@ export default function AdminUsers() {
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [parentEmail, setParentEmail] = useState('');
+  const [contactFor, setContactFor] = useState<UserSummary | null>(null);
   const [role, setRole] = useState<UserRole>('volunteer');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -26,7 +28,7 @@ export default function AdminUsers() {
     e.preventDefault();
     setError(null);
     createUser.mutate(
-      { name, email, role, password: password || undefined },
+      { name, email: email || undefined, parentEmail: parentEmail || undefined, role, password: password || undefined },
       {
         onSuccess: (created) => {
           toast(`Created ${created.name}`, {
@@ -35,6 +37,7 @@ export default function AdminUsers() {
           });
           setName('');
           setEmail('');
+          setParentEmail('');
           setPassword('');
           setRole('volunteer');
         },
@@ -66,6 +69,11 @@ export default function AdminUsers() {
         the link we email them. (A temporary password is optional, for anyone who prefers one.) Anyone who signs in
         with Google without being added here first starts out inactive — check "Active" for them below.
       </p>
+      <p>
+        <strong>Adding a child?</strong> Enter a parent’s email. Reminders and schedules about the child go to the
+        parent, with buttons to answer for them. Leave the child’s email blank until they have one of their own, then
+        add it with <strong>Edit emails</strong>.
+      </p>
 
       <form
         onSubmit={handleCreate}
@@ -76,7 +84,10 @@ export default function AdminUsers() {
           <input value={name} onChange={(e) => setName(e.target.value)} required />
         </Field>
         <Field label="Email">
-          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required={!parentEmail} />
+        </Field>
+        <Field label="Parent’s email (for a child)">
+          <input type="email" value={parentEmail} onChange={(e) => setParentEmail(e.target.value)} />
         </Field>
         <Field label="Role">
           <select value={role} onChange={(e) => setRole(e.target.value as UserRole)}>
@@ -112,7 +123,12 @@ export default function AdminUsers() {
             {users?.map((u) => (
               <tr key={u.id} style={{ borderTop: '1px solid var(--color-border)' }}>
                 <td style={{ padding: '0.6rem 0.9rem' }}>{u.name}</td>
-                <td style={{ padding: '0.6rem 0.9rem' }}>{u.email}</td>
+                <td style={{ padding: '0.6rem 0.9rem' }}>
+                  {u.email ?? <span style={{ color: 'var(--color-text-faint)' }}>No email of their own</span>}
+                  {u.parentEmail && (
+                    <div style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>Parent: {u.parentEmail}</div>
+                  )}
+                </td>
                 <td style={{ padding: '0.6rem 0.9rem' }}>
                   <select
                     value={u.role}
@@ -165,6 +181,9 @@ export default function AdminUsers() {
                     >
                       {availabilityUserId === u.id ? 'Hide availability' : 'Edit availability'}
                     </button>
+                    <button type="button" onClick={() => setContactFor(u)} className="btn btn-secondary btn-sm">
+                      Edit emails
+                    </button>
                     <button
                       type="button"
                       onClick={() => handleDelete(u.id, u.name)}
@@ -180,6 +199,8 @@ export default function AdminUsers() {
           </tbody>
         </table>
       )}
+
+      {contactFor && <EditEmailsModal user={contactFor} onClose={() => setContactFor(null)} />}
 
       {welcomeFor && <SendWelcomeModal user={welcomeFor} onClose={() => setWelcomeFor(null)} />}
 
@@ -204,8 +225,9 @@ function SendWelcomeModal({ user, onClose }: { user: UserSummary; onClose: () =>
   return (
     <Modal title="Send welcome email?" onClose={onClose}>
       <p style={{ marginTop: 0 }}>
-        Email <strong>{user.name}</strong> ({user.email}) a welcome message that explains the volunteer app, with a
-        button to tell us which dates they’re available and simple no-password sign-in steps.
+        Send a welcome message about <strong>{user.name}</strong> to{' '}
+        {[user.email, user.parentEmail && `${user.parentEmail} (parent)`].filter(Boolean).join(' and ')}. It explains the
+        volunteer app and has a button to say which dates they’re available.
       </p>
       {user.welcomeEmailSentAt && (
         <p style={{ color: '#9a6b00', fontSize: '0.9rem' }}>
@@ -234,6 +256,57 @@ function SendWelcomeModal({ user, onClose }: { user: UserSummary; onClose: () =>
           {send.isPending ? 'Sending…' : 'Send it'}
         </button>
       </div>
+    </Modal>
+  );
+}
+
+function EditEmailsModal({ user, onClose }: { user: UserSummary; onClose: () => void }) {
+  const update = useUpdateUser();
+  const toast = useToast();
+  const [email, setEmail] = useState(user.email ?? '');
+  const [parentEmail, setParentEmail] = useState(user.parentEmail ?? '');
+  const [error, setError] = useState<string | null>(null);
+  // An adult's sign-in address stays fixed; a child's, or a missing one, can be changed.
+  const emailLocked = !!user.email && !user.parentEmail && !parentEmail;
+
+  function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    update.mutate(
+      { id: user.id, input: { email: email.trim() || null, parentEmail: parentEmail.trim() || null } },
+      {
+        onSuccess: () => {
+          toast(`Saved emails for ${user.name}`);
+          onClose();
+        },
+        onError: (err) => setError(err instanceof Error ? err.message : 'Could not save'),
+      },
+    );
+  }
+
+  return (
+    <Modal title={`Emails for ${user.name}`} onClose={onClose}>
+      <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+        <Field label="Their own email (used to sign in)">
+          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} disabled={emailLocked} />
+        </Field>
+        <Field label="Parent’s email (for a child)">
+          <input type="email" value={parentEmail} onChange={(e) => setParentEmail(e.target.value)} />
+        </Field>
+        <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--color-text-muted)' }}>
+          {user.email && user.parentEmail && 'Once they’re grown, clear the parent’s email to stop copying the parent. '}
+          If the address above is really the parent’s, type it as the parent’s email and clear the one above.
+        </p>
+        {error && <p style={{ color: 'var(--color-danger)', margin: 0 }}>{error}</p>}
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
+          <button type="button" onClick={onClose} className="btn btn-secondary">
+            Cancel
+          </button>
+          <button type="submit" disabled={update.isPending} className="btn btn-primary">
+            {update.isPending ? 'Saving…' : 'Save'}
+          </button>
+        </div>
+      </form>
     </Modal>
   );
 }

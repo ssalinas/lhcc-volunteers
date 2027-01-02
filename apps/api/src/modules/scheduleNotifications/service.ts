@@ -7,6 +7,7 @@ import { createResponseToken } from '../../lib/responseTokens.js';
 import { appUrl, emailButton, emailColors, emailLayout, escapeHtml } from '../../lib/emailLayout.js';
 import * as occurrencesService from '../occurrences/service.js';
 import * as teamsService from '../teams/service.js';
+import { groupByAddress, isOwnAddress } from '../../lib/contact.js';
 import {
   eventOccurrences,
   scheduleNotificationBatches,
@@ -26,6 +27,7 @@ interface Recipient {
   userId: string;
   name: string;
   email: string;
+  parentEmail: string | null;
   occurrences: OccurrenceRoster[];
 }
 
@@ -33,30 +35,50 @@ interface Recipient {
  * Full roster for each date, a "You're on the schedule" callout up top for anyone assigned, and a
  * personal login-free link (lib/responseTokens.ts) to see their own schedule and answer for
  * upcoming dates — most volunteers never sign in, so the email itself has to be enough.
+ * `people` are the volunteers reached at `address`: usually one, but a parent's email also covers
+ * their children (lib/contact.ts), who each get their own callout and link.
  */
-async function renderScheduleEmail(recipient: Recipient) {
-  const sorted = [...recipient.occurrences].sort((a, b) => a.startAt.getTime() - b.startAt.getTime());
+async function renderScheduleEmail(address: string, people: Recipient[]) {
+  const occurrences = new Map(people.flatMap((p) => p.occurrences.map((o) => [o.occurrenceId, o] as const)));
+  const sorted = [...occurrences.values()].sort((a, b) => a.startAt.getTime() - b.startAt.getTime());
   const subject =
     sorted.length === 1 ? `Upcoming schedule: ${sorted[0].eventName}` : `Upcoming schedule (${sorted.length} dates)`;
-  const firstName = recipient.name.split(' ')[0] || recipient.name;
   const when = (d: Date) => formatInAppTimezone(d, 'EEEE, MMMM d · h:mm a');
+  const firstNameOf = (p: Recipient) => p.name.split(' ')[0] || p.name;
 
-  const token = await createResponseToken(recipient.userId);
-  const myLink = appUrl(`/respond?t=${token}`);
-  const loginLink = appUrl(`/login?email=${encodeURIComponent(recipient.email)}`);
+  // The person whose address this is comes first.
+  const household = [...people].sort((a, b) => Number(isOwnAddress(b, address)) - Number(isOwnAddress(a, address)));
+  const owner = isOwnAddress(household[0], address) ? household[0] : null;
 
-  const mine = sorted.flatMap((o) =>
-    o.roles.filter((r) => r.assigneeUserIds.includes(recipient.userId)).map((r) => ({ o, roleName: r.roleName })),
+  const views = await Promise.all(
+    household.map(async (p) => {
+      const isSelf = p === owner;
+      const name = firstNameOf(p);
+      const mine = sorted.flatMap((o) =>
+        o.roles.filter((r) => r.assigneeUserIds.includes(p.userId)).map((r) => ({ o, roleName: r.roleName })),
+      );
+      return {
+        isSelf,
+        mine,
+        heading: isSelf ? "You're on the schedule:" : `${name} is on the schedule:`,
+        buttonLabel: isSelf ? 'See my schedule & availability' : `${name}'s schedule & availability`,
+        link: appUrl(`/respond?t=${await createResponseToken(p.userId)}`),
+      };
+    }),
   );
+  const serving = views.filter((v) => v.mine.length);
 
-  const servingHtml = mine.length
-    ? `<div style="margin:0 0 20px;padding:14px 16px;background:#e3f5ec;border-radius:8px"><div style="font-weight:bold;color:${emailColors.success};margin-bottom:6px">You're on the schedule:</div>${mine
-        .map(
-          ({ o, roleName }) =>
-            `<div style="margin:4px 0"><strong>${escapeHtml(roleName)}</strong> — ${escapeHtml(o.eventName)}, ${escapeHtml(when(o.startAt))}</div>`,
-        )
-        .join('')}<div style="font-size:15px;margin-top:8px">Can't make it? Please reply to this email or call the church office so we can find someone else.</div></div>`
-    : '';
+  const servingHtml = serving
+    .map(
+      (v) =>
+        `<div style="margin:0 0 20px;padding:14px 16px;background:#e3f5ec;border-radius:8px"><div style="font-weight:bold;color:${emailColors.success};margin-bottom:6px">${escapeHtml(v.heading)}</div>${v.mine
+          .map(
+            ({ o, roleName }) =>
+              `<div style="margin:4px 0"><strong>${escapeHtml(roleName)}</strong> — ${escapeHtml(o.eventName)}, ${escapeHtml(when(o.startAt))}</div>`,
+          )
+          .join('')}<div style="font-size:15px;margin-top:8px">Can't make it? Please reply to this email or call the church office so we can find someone else.</div></div>`,
+    )
+    .join('');
 
   const rosterHtml = sorted
     .map((o) => {
@@ -74,26 +96,27 @@ async function renderScheduleEmail(recipient: Recipient) {
     })
     .join('');
 
+  const loginLink = owner ? appUrl(`/login?email=${encodeURIComponent(address)}`) : null;
+  const buttonNote = views.length === 1 && owner ? 'That button is just for you' : 'These buttons are just for your family';
+
   const html = emailLayout(
-    `<p style="margin:0 0 12px">Hi ${escapeHtml(firstName)},</p>` +
+    `<p style="margin:0 0 12px">Hi ${escapeHtml(owner ? firstNameOf(owner) : 'there')},</p>` +
       servingHtml +
       `<p style="margin:0 0 4px">Here's who's on the schedule:</p>` +
       rosterHtml +
-      `<div style="margin:18px 0 6px;padding-top:14px;border-top:1px solid ${emailColors.border}">${emailButton(myLink, 'See my schedule & availability', 'primary')}</div>` +
-      `<p style="margin:6px 0 0;font-size:14px;color:${emailColors.muted}">That button is just for you — no password needed — and works for 30 days. For the full app, <a href="${escapeHtml(loginLink)}" style="color:${emailColors.primary}">sign in here</a>.</p>`,
+      `<div style="margin:18px 0 6px;padding-top:14px;border-top:1px solid ${emailColors.border}">${views.map((v) => `<div>${emailButton(v.link, v.buttonLabel, 'primary')}</div>`).join('')}</div>` +
+      `<p style="margin:6px 0 0;font-size:14px;color:${emailColors.muted}">${buttonNote} — no password needed — and work${views.length === 1 ? 's' : ''} for 30 days.${loginLink ? ` For the full app, <a href="${escapeHtml(loginLink)}" style="color:${emailColors.primary}">sign in here</a>.` : ''}</p>`,
   );
 
   const text = [
-    `Hi ${firstName},`,
+    `Hi ${owner ? firstNameOf(owner) : 'there'},`,
     '',
-    ...(mine.length
-      ? [
-          "You're on the schedule:",
-          ...mine.map(({ o, roleName }) => `  ${roleName} — ${o.eventName}, ${when(o.startAt)}`),
-          "Can't make it? Please reply to this email or call the church office.",
-          '',
-        ]
-      : []),
+    ...serving.flatMap((v) => [
+      v.heading,
+      ...v.mine.map(({ o, roleName }) => `  ${roleName} — ${o.eventName}, ${when(o.startAt)}`),
+      "Can't make it? Please reply to this email or call the church office.",
+      '',
+    ]),
     "Here's who's on the schedule:",
     '',
     ...sorted.flatMap((o) => [
@@ -101,7 +124,7 @@ async function renderScheduleEmail(recipient: Recipient) {
       ...o.roles.map((r) => `  ${r.roleName} (${r.teamName}): ${r.assigneeNames.length ? r.assigneeNames.join(', ') : 'not filled yet'}`),
       '',
     ]),
-    `See your schedule and update your availability (no password needed): ${myLink}`,
+    ...views.map((v) => `${v.buttonLabel} (no password needed): ${v.link}`),
   ].join('\n');
 
   return { subject, text, html };
@@ -146,7 +169,7 @@ export async function sendScheduleNotifications(occurrenceIds: string[], sentByU
         if (!m.userActive) continue;
         let recipient = recipients.get(m.userId);
         if (!recipient) {
-          recipient = { userId: m.userId, name: m.userName, email: m.userEmail, occurrences: [] };
+          recipient = { userId: m.userId, name: m.userName, email: m.userEmail, parentEmail: m.userParentEmail, occurrences: [] };
           recipients.set(m.userId, recipient);
         }
         if (!recipient.occurrences.some((o) => o.occurrenceId === roster.occurrenceId)) {
@@ -164,14 +187,11 @@ export async function sendScheduleNotifications(occurrenceIds: string[], sentByU
       .values(occurrenceIds.map((eventOccurrenceId) => ({ id: newId(), batchId, eventOccurrenceId })));
   }
 
-  for (const recipient of recipients.values()) {
-    await sendMail({ to: recipient.email, ...(await renderScheduleEmail(recipient)) });
-    await db.insert(scheduleNotificationRecipients).values({
-      id: newId(),
-      batchId,
-      userId: recipient.userId,
-      email: recipient.email,
-    });
+  for (const [address, people] of groupByAddress([...recipients.values()], (r) => r)) {
+    await sendMail({ to: address, ...(await renderScheduleEmail(address, people)) });
+    await db
+      .insert(scheduleNotificationRecipients)
+      .values(people.map((p) => ({ id: newId(), batchId, userId: p.userId, email: address })));
   }
 
   return { batchId, recipientCount: recipients.size, occurrenceCount: occurrenceIds.length };

@@ -235,7 +235,7 @@ function TeamMembersPanel({ teamId, isSystemTeam }: { teamId: string; isSystemTe
         {members?.map((m) => (
           <div key={m.userId} className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.5rem 0.75rem' }}>
             <span>
-              {m.user.name} <span style={{ color: 'var(--color-text-faint)', fontSize: '0.8rem' }}>{m.user.email}</span>
+              {m.user.name} <span style={{ color: 'var(--color-text-faint)', fontSize: '0.8rem' }}>{m.user.email ?? 'no email of their own'}</span>
             </span>
             {!isSystemTeam && (
               <button type="button" onClick={() => handleRemove(m.userId, m.user.name)} className="btn-ghost">
@@ -258,7 +258,7 @@ function TeamMembersPanel({ teamId, isSystemTeam }: { teamId: string; isSystemTe
           <option value="">{join.isPending ? 'Saving…' : '+ Add someone to this team (saves right away)'}</option>
           {addableUsers.map((u) => (
             <option key={u.id} value={u.id}>
-              {u.name} ({u.email})
+              {u.name} ({u.email ?? `parent: ${u.parentEmail}`})
             </option>
           ))}
         </select>

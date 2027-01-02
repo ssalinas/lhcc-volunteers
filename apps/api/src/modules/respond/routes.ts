@@ -5,6 +5,7 @@ import { addDays } from 'date-fns';
 import { setAvailabilityStatusSchema } from '@lhcc/shared';
 import { resolveResponseToken } from '../../lib/responseTokens.js';
 import { NotFoundError } from '../../lib/http-errors.js';
+import { ownEmail } from '../../lib/contact.js';
 import { getRelevantAvailabilityDates } from '../scheduling/availabilityGaps.js';
 import * as availabilityService from '../availability/service.js';
 import * as assignmentsService from '../assignments/service.js';
@@ -47,7 +48,7 @@ export const respondRoutes: FastifyPluginAsyncZod = async (app) => {
         startAt: a.volunteerRole.occurrence.startAt.toISOString(),
         location: a.volunteerRole.occurrence.locationOverride ?? a.volunteerRole.occurrence.event.location,
       }));
-    return { firstName: u.name.split(' ')[0] || u.name, email: u.email, assignments, dates };
+    return { firstName: u.name.split(' ')[0] || u.name, email: ownEmail(u.email), isChild: !!u.parentEmail, assignments, dates };
   });
 
   app.put(

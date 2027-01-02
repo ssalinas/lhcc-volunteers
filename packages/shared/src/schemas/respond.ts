@@ -22,7 +22,10 @@ export type RespondAssignment = z.infer<typeof respondAssignmentSchema>;
 
 export const respondPageSchema = z.object({
   firstName: z.string(),
-  email: z.string(),
+  /** The volunteer's own address; null for a child without one (who can't sign in). */
+  email: z.string().nullable(),
+  /** True when a parent is also emailed about this volunteer. */
+  isChild: z.boolean(),
   /** Upcoming, non-declined assignments — so the email link doubles as "my schedule" without signing in. */
   assignments: z.array(respondAssignmentSchema),
   dates: z.array(respondDateSchema),

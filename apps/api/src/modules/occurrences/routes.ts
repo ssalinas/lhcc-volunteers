@@ -19,6 +19,7 @@ import { db } from '../../db/client.js';
 import { volunteerRoles } from '../../db/schema/core.schema.js';
 import { eq } from 'drizzle-orm';
 import { NotFoundError } from '../../lib/http-errors.js';
+import { ownEmail } from '../../lib/contact.js';
 
 export function toAssignmentDto(a: {
   id: string;
@@ -44,7 +45,7 @@ export function toAssignmentDto(a: {
       ? {
           id: a.user.id,
           name: a.user.name,
-          email: a.user.email,
+          email: ownEmail(a.user.email),
           role: a.user.role as 'admin' | 'volunteer',
           active: a.user.active,
           phone: a.user.phone,

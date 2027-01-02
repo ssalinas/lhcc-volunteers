@@ -79,9 +79,13 @@ export default function Respond() {
           <>
             {pendingStatus && pendingDates.length > 0 && !justConfirmed && (
               <div className="card" style={{ ...styles.bigCard, border: '2px solid var(--color-primary)' }}>
-                <h1 style={{ marginTop: 0, fontSize: '1.5rem' }}>Hi {data.firstName}, please confirm:</h1>
+                <h1 style={{ marginTop: 0, fontSize: '1.5rem' }}>{data.isChild ? `For ${data.firstName}, please confirm:` : `Hi ${data.firstName}, please confirm:`}</h1>
                 <p style={{ ...styles.bigText, fontWeight: 700 }}>
-                  {pendingStatus === 'available' ? '✓ I’m available on' : '✗ I’m not available on'}
+                  {data.isChild
+                    ? `${pendingStatus === 'available' ? '✓' : '✗'} ${data.firstName} is ${pendingStatus === 'available' ? '' : 'not '}available on`
+                    : pendingStatus === 'available'
+                      ? '✓ I’m available on'
+                      : '✗ I’m not available on'}
                 </p>
                 <ul style={{ ...styles.bigText, margin: '0 0 1.25rem', paddingLeft: '1.25rem' }}>
                   {pendingDates.map((d) => (
@@ -110,18 +114,18 @@ export default function Respond() {
 
             {justConfirmed && (
               <div className="card" style={{ ...styles.bigCard, background: 'var(--color-success-light)', boxShadow: 'none' }}>
-                <h1 style={{ marginTop: 0, fontSize: '1.5rem', color: 'var(--color-success)' }}>Thank you, {data.firstName}!</h1>
+                <h1 style={{ marginTop: 0, fontSize: '1.5rem', color: 'var(--color-success)' }}>{data.isChild ? 'Thank you!' : `Thank you, ${data.firstName}!`}</h1>
                 <p style={{ ...styles.bigText, margin: 0 }}>Your answer is saved. You can close this page, or answer any other dates below.</p>
               </div>
             )}
 
             {!(pendingStatus && pendingDates.length > 0 && !justConfirmed) && !justConfirmed && (
-              <h1 style={{ fontSize: '1.5rem' }}>Hi {data.firstName}!</h1>
+              <h1 style={{ fontSize: '1.5rem' }}>{data.isChild ? `Answering for ${data.firstName}` : `Hi ${data.firstName}!`}</h1>
             )}
 
             {data.assignments.length > 0 && (
               <div className="card" style={{ ...styles.bigCard, background: 'var(--color-success-light)', boxShadow: 'none' }}>
-                <h2 style={{ marginTop: 0, fontSize: '1.25rem', color: 'var(--color-success)' }}>You’re on the schedule</h2>
+                <h2 style={{ marginTop: 0, fontSize: '1.25rem', color: 'var(--color-success)' }}>{data.isChild ? `${data.firstName} is on the schedule` : 'You’re on the schedule'}</h2>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
                   {data.assignments.map((a) => (
                     <div key={`${a.occurrenceId}-${a.roleName}`} style={styles.bigText}>
@@ -139,7 +143,7 @@ export default function Respond() {
               </div>
             )}
 
-            <h2 style={{ fontSize: '1.25rem', marginBottom: '0.25rem' }}>When will you be in church?</h2>
+            <h2 style={{ fontSize: '1.25rem', marginBottom: '0.25rem' }}>When will {data.isChild ? data.firstName : 'you'} be in church?</h2>
             <p style={{ ...styles.bigText, marginTop: 0 }}>Tap your answer for each date. It saves right away.</p>
 
             {data.dates.length === 0 && <p style={styles.bigText}>There are no upcoming dates that need an answer from you.</p>}
@@ -162,7 +166,7 @@ export default function Respond() {
                       color="var(--color-success)"
                       onClick={() => answer(d.date, 'available', d.status)}
                     >
-                      ✓ I’m available
+                      ✓ {data.isChild ? 'Available' : 'I’m available'}
                     </AnswerButton>
                     <AnswerButton
                       active={d.status === 'unavailable'}
@@ -176,11 +180,13 @@ export default function Respond() {
               ))}
             </div>
 
-            <p style={{ ...styles.bigText, marginTop: '2rem', fontSize: '1rem', color: 'var(--color-text-muted)' }}>
-              Want to see the full schedule?{' '}
-              <Link to={`/login?email=${encodeURIComponent(data.email)}`}>Sign in here</Link> — we’ll email you a
-              sign-in link, no password needed.
-            </p>
+            {data.email && (
+              <p style={{ ...styles.bigText, marginTop: '2rem', fontSize: '1rem', color: 'var(--color-text-muted)' }}>
+                Want to see the full schedule?{' '}
+                <Link to={`/login?email=${encodeURIComponent(data.email)}`}>Sign in here</Link> — we’ll email you a
+                sign-in link, no password needed.
+              </p>
+            )}
           </>
         )}
       </div>

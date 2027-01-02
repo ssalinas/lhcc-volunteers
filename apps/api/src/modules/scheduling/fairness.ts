@@ -6,11 +6,12 @@ import { user } from '../../db/schema/auth.schema.js';
 import { toAppDateKey } from '../../lib/dates.js';
 import { isUserAvailableOn } from '../availability/service.js';
 import { env } from '../../config/env.js';
+import { ownEmail } from '../../lib/contact.js';
 
 export interface FairnessCandidate {
   userId: string;
   name: string;
-  email: string;
+  email: string | null;
   assignmentCountInWindow: number;
   lastServedAt: Date | null;
   alreadyUsedInOccurrence: boolean;
@@ -108,7 +109,7 @@ export async function getFairnessRankedCandidates(
     activeMembers.map(async (m) => ({
       userId: m.userId,
       name: m.name,
-      email: m.email,
+      email: ownEmail(m.email),
       assignmentCountInWindow: countInWindow.get(m.userId) ?? 0,
       lastServedAt: lastServed.get(m.userId) ?? null,
       alreadyUsedInOccurrence: usedInOccurrence.has(m.userId),

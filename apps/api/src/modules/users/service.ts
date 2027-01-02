@@ -1,9 +1,10 @@
 import { eq } from 'drizzle-orm';
 import type { CreateUserInput, UpdateUserInput } from '@lhcc/shared';
 import { db } from '../../db/client.js';
-import { user } from '../../db/schema/auth.schema.js';
+import { account, session, user } from '../../db/schema/auth.schema.js';
 import { auth } from '../../auth/auth.js';
 import { newId } from '../../lib/ids.js';
+import { ownEmail, placeholderEmail } from '../../lib/contact.js';
 import { BadRequestError, ConflictError, NotFoundError } from '../../lib/http-errors.js';
 
 export async function listUsers() {
@@ -16,9 +17,22 @@ export async function getUser(id: string) {
   return found;
 }
 
+async function assertEmailFree(email: string, exceptId?: string) {
+  const existing = await db.query.user.findFirst({ where: eq(user.email, email) });
+  if (existing && existing.id !== exceptId) {
+    throw new ConflictError(
+      `${existing.name} already uses ${email}. For a child who shares it, leave their email blank and enter it as the parent's email.`,
+    );
+  }
+}
+
 export async function createUser(input: CreateUserInput) {
-  const existing = await db.query.user.findFirst({ where: eq(user.email, input.email) });
-  if (existing) throw new ConflictError('A user with this email already exists');
+  const parentEmail = input.parentEmail?.toLowerCase() ?? null;
+  let email = input.email?.toLowerCase();
+  // Typing the parent's address in both boxes means the child doesn't have one of their own.
+  if (email && email === parentEmail) email = undefined;
+  if (input.password && !email) throw new BadRequestError('A password needs the person’s own email.');
+  if (email) await assertEmailFree(email);
 
   // emailVerified: true on both branches below — an admin typing in this email IS the
   // verification. This also matters for a later Google sign-in against the same email:
@@ -27,13 +41,13 @@ export async function createUser(input: CreateUserInput) {
   // (`requireLocalEmailVerified`, defaults to true) — leaving this false here would
   // permanently deadlock that flow, since the row can only become verified *by*
   // linking, which is blocked *because* it isn't verified yet.
-  if (input.password) {
+  if (input.password && email) {
     const result = await auth.api.signUpEmail({
-      body: { email: input.email, password: input.password, name: input.name },
+      body: { email, password: input.password, name: input.name },
     });
     const [updated] = await db
       .update(user)
-      .set({ role: input.role, phone: input.phone ?? null, emailVerified: true })
+      .set({ role: input.role, phone: input.phone ?? null, parentEmail, emailVerified: true })
       .where(eq(user.id, result.user.id))
       .returning();
     return updated;
@@ -43,12 +57,14 @@ export async function createUser(input: CreateUserInput) {
   // against this email later; better-auth's trusted-provider account linking
   // (see auth.ts) attaches their Google account to this row on first sign-in.
   const now = new Date();
+  const id = newId();
   const [created] = await db
     .insert(user)
     .values({
-      id: newId(),
+      id,
       name: input.name,
-      email: input.email,
+      email: email ?? placeholderEmail(id),
+      parentEmail,
       emailVerified: true,
       role: input.role,
       phone: input.phone ?? null,
@@ -61,12 +77,39 @@ export async function createUser(input: CreateUserInput) {
 }
 
 export async function updateUser(id: string, input: UpdateUserInput) {
-  await getUser(id);
+  const current = await getUser(id);
+  const { email: emailInput, parentEmail: parentInput, ...rest } = input;
+
+  const parentEmail = parentInput === undefined ? current.parentEmail : (parentInput?.toLowerCase() ?? null);
+  const currentOwn = ownEmail(current.email)?.toLowerCase() ?? null;
+  let nextOwn = emailInput === undefined ? currentOwn : (emailInput?.toLowerCase() ?? null);
+  if (nextOwn === parentEmail) nextOwn = null;
+
+  if (!nextOwn && !parentEmail) {
+    throw new BadRequestError('This person needs an email of their own or a parent’s email.');
+  }
+
+  let email: string | undefined;
+  if (nextOwn !== currentOwn) {
+    // An adult's sign-in address stays fixed. Only a child's (or a missing one) can change here.
+    if (currentOwn && !current.parentEmail && !parentEmail) {
+      throw new BadRequestError("This person's email can't be changed.");
+    }
+    if (nextOwn) await assertEmailFree(nextOwn, id);
+    email = nextOwn ?? placeholderEmail(id);
+  }
+
   const [updated] = await db
     .update(user)
-    .set({ ...input, updatedAt: new Date() })
+    .set({ ...rest, parentEmail, ...(email ? { email } : {}), updatedAt: new Date() })
     .where(eq(user.id, id))
     .returning();
+
+  // Taking an address away (it was really the parent's) also ends the sign-ins tied to it.
+  if (currentOwn && email && !nextOwn) {
+    await db.delete(session).where(eq(session.userId, id));
+    await db.delete(account).where(eq(account.userId, id));
+  }
   return updated;
 }
 

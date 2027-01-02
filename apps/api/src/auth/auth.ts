@@ -6,6 +6,7 @@ import { db, schema } from '../db/client.js';
 import { user } from '../db/schema/auth.schema.js';
 import { env } from '../config/env.js';
 import { sendMail } from '../lib/mailer.js';
+import { isPlaceholderEmail } from '../lib/contact.js';
 import { appUrl, emailButton, emailColors, emailLayout } from '../lib/emailLayout.js';
 
 const MAGIC_LINK_TTL_MINUTES = 60;
@@ -19,7 +20,7 @@ async function sendSignInLinkEmail({ email, token, url }: { email: string; token
   // Only real, approved accounts get an email (disableSignUp below also stops account creation).
   // Silently skipping — instead of erroring — avoids revealing which addresses have accounts.
   const existing = await db.query.user.findFirst({ where: eq(user.email, email.toLowerCase()) });
-  if (!existing || !existing.active) return;
+  if (!existing || !existing.active || isPlaceholderEmail(existing.email)) return;
 
   // Carry the page they were trying to reach (the login form's callbackURL) through, if it's an in-app path.
   const callback = new URL(url).searchParams.get('callbackURL');
