@@ -310,6 +310,10 @@ from an explicit `status: 'unavailable'`.
   `components/useUnsavedChangesWarning.ts` (beforeunload + capture-phase link-click confirm,
   since `<BrowserRouter>` has no `useBlocker`). Don't reintroduce mixed instant/pending saving
   on one page.
+- `components/WelcomeTour.tsx` is the skippable first-visit tour (Calendar → Availability → Teams)
+  for non-admins. Finishing or skipping it sets `user.tourSeenAt` (`POST /api/me/tour-seen`), so it
+  follows the person across devices. Its text describes those three pages: update it when they
+  change.
 - `components/StackedBarChart.tsx` is a hand-rolled CSS bar chart, not a charting library —
   `recharts` (both v2 and v3) renders invisible/broken bars in this environment; don't reintroduce it.
 

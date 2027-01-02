@@ -201,6 +201,14 @@ export function useUpdateMyPreferences() {
   });
 }
 
+export function useMarkTourSeen() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.post<UserSummary>('/api/me/tour-seen'),
+    onSuccess: (me) => qc.setQueryData(['me'], me),
+  });
+}
+
 // ---------- Admin: Users ----------
 
 export function useAdminUsers() {

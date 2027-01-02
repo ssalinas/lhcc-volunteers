@@ -24,6 +24,7 @@ function toSummary(u: {
   phone: string | null;
   receiveAvailabilityReminders: boolean;
   welcomeEmailSentAt?: Date | null;
+  tourSeenAt?: Date | null;
 }) {
   return {
     id: u.id,
@@ -34,6 +35,7 @@ function toSummary(u: {
     phone: u.phone,
     receiveAvailabilityReminders: u.receiveAvailabilityReminders,
     welcomeEmailSentAt: u.welcomeEmailSentAt ? u.welcomeEmailSentAt.toISOString() : null,
+    tourSeenAt: u.tourSeenAt ? u.tourSeenAt.toISOString() : null,
   };
 }
 
@@ -71,6 +73,12 @@ export const usersRoutes: FastifyPluginAsyncZod = async (app) => {
       return toSummary(updated);
     },
   );
+
+  // The first-visit tour was finished or skipped; don't show it to this person again.
+  app.post('/api/me/tour-seen', { schema: { response: { 200: userSummarySchema } } }, async (request) => {
+    const session = await requireAuth(request);
+    return toSummary(await usersService.markTourSeen(session.user.id));
+  });
 
   app.get(
     '/api/admin/users',

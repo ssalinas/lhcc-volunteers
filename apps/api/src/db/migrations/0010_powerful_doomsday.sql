@@ -1,0 +1,1 @@
+ALTER TABLE `user` ADD `tour_seen_at` integer;
