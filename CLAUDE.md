@@ -247,7 +247,11 @@ every active user as a member. Assign a role to this team when it can be filled 
 `availability` rows are single-day (`startDate === endDate`), upserted per date via
 `PUT /api/availability/(me|:userId)/dates/:date` — not a freeform date-range picker. No row for a
 date means "hasn't responded," which is treated as unavailable but is distinguishable in the UI
-from an explicit `status: 'unavailable'`.
+from an explicit `status: 'unavailable'`. A row may carry a volunteer's `comment` for that date ("have to
+leave early"), set only on an answered date via `PUT .../dates/:date/comment` (me, admin, and
+`/api/respond` variants); changing the status keeps it, clearing the answer deletes it. It's shown
+only through admin endpoints (schedule grid, eligible candidates, availability grid), never on the
+occurrence DTO that volunteers can read.
 
 ### Frontend structure (`apps/web/src`)
 

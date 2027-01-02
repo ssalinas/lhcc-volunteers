@@ -2,7 +2,7 @@ import { mergeTags } from '@lhcc/shared';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { addDays } from 'date-fns';
-import { setAvailabilityStatusSchema } from '@lhcc/shared';
+import { setAvailabilityStatusSchema, setAvailabilityCommentSchema } from '@lhcc/shared';
 import { resolveResponseToken } from '../../lib/responseTokens.js';
 import { NotFoundError } from '../../lib/http-errors.js';
 import { getRelevantAvailabilityDates } from '../scheduling/availabilityGaps.js';
@@ -56,6 +56,16 @@ export const respondRoutes: FastifyPluginAsyncZod = async (app) => {
     async (request) => {
       const u = await userForToken(request.params.token);
       await availabilityService.setAvailabilityForDate(u.id, request.params.date, request.body.status);
+      return { ok: true };
+    },
+  );
+
+  app.put(
+    '/api/respond/:token/dates/:date/comment',
+    { schema: { params: tokenDateParam, body: setAvailabilityCommentSchema } },
+    async (request) => {
+      const u = await userForToken(request.params.token);
+      await availabilityService.setCommentForDate(u.id, request.params.date, request.body.comment);
       return { ok: true };
     },
   );

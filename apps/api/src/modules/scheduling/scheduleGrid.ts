@@ -9,9 +9,10 @@ type Status = 'available' | 'unavailable';
 /** Looks up each user's answer for each date; key = `${userId}|${YYYY-MM-DD}`. */
 export async function loadAvailabilityLookup(userIds: string[]) {
   const rows = userIds.length ? await db.query.availability.findMany({ where: inArray(availability.userId, userIds) }) : [];
-  return (userId: string, date: string): Status | null => {
+  return (userId: string, date: string): { status: Status | null; comment: string | null } => {
     const covering = rows.filter((a) => a.userId === userId && a.startDate <= date && date <= a.endDate);
-    return (covering.find((a) => a.status === 'unavailable')?.status ?? covering[0]?.status ?? null) as Status | null;
+    const answer = covering.find((a) => a.status === 'unavailable') ?? covering[0];
+    return { status: (answer?.status ?? null) as Status | null, comment: answer?.comment ?? null };
   };
 }
 
@@ -58,7 +59,8 @@ export async function getScheduleGrid(eventId: string, from: Date, to: Date) {
               userId: a.userId,
               userName: a.user.name,
               status: a.status,
-              availability: answerFor(a.userId, date),
+              availability: answerFor(a.userId, date).status,
+              availabilityComment: answerFor(a.userId, date).comment,
             })),
         })),
       };

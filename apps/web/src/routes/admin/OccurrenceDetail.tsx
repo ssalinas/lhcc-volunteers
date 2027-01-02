@@ -115,6 +115,9 @@ function RoleCard({
   const createAssignment = useCreateAssignment();
   const updateAssignment = useUpdateAssignment();
   const toast = useToast();
+  // Notes come from the admin-only candidates list, not the occurrence (volunteers can read that).
+  const { data: candidates } = useEligibleCandidates(occurrenceId, role.id);
+  const noteFor = (userId: string) => candidates?.find((c) => c.userId === userId)?.availabilityComment;
   const activeAssignments = role.assignments.filter((a) => a.status !== 'declined');
   const isFull = activeAssignments.length >= role.slotsCount;
   const isOverStaffed = activeAssignments.length > role.slotsCount;
@@ -176,6 +179,11 @@ function RoleCard({
           <div key={a.id} style={{ fontSize: '0.9rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span>
               {a.user?.name ?? a.userId} <StatusBadge status={a.status} />
+              {noteFor(a.userId) && (
+                <span style={{ display: 'block', fontSize: '0.82rem', fontStyle: 'italic', color: 'var(--color-text-muted)' }}>
+                  “{noteFor(a.userId)}”
+                </span>
+              )}
             </span>
             <button type="button" onClick={() => handleRemove(a)} className="btn-ghost" style={{ fontSize: '0.8rem' }}>
               Remove
@@ -322,6 +330,7 @@ function AssignPicker({
               <option key={c.userId} value={c.userId}>
                 {c.name} {c.available ? '' : '(unavailable)'} {c.alreadyUsedInOccurrence ? '(already serving)' : ''} · served{' '}
                 {c.assignmentCountInWindow}x recently
+                {c.availabilityComment ? ` · “${c.availabilityComment}”` : ''}
               </option>
             ))}
           </optgroup>

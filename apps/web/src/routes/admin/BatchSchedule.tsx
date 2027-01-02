@@ -378,12 +378,17 @@ function GridCell({ role, slotIndex, onEdit }: { role: ScheduleGridRole | undefi
 
   const look = AVAILABILITY_LOOK[a.availability ?? 'none'];
   return (
-    <button type="button" onClick={onEdit} title={`${a.userName} — ${look.title}. Click to change.`} style={{ ...cellButton, ...look.style }}>
+    <button type="button" onClick={onEdit} title={`${a.userName} — ${look.title}.${a.availabilityComment ? ` Note: “${a.availabilityComment}”` : ''} Click to change.`} style={{ ...cellButton, ...look.style }}>
       <span style={{ fontWeight: 700 }}>{a.userName}</span>
       <span style={{ fontSize: '0.7rem', fontWeight: 600 }}>
         {look.label}
         {isExtra ? ' · extra' : ''}
       </span>
+      {a.availabilityComment && (
+        <span style={{ fontSize: '0.72rem', fontStyle: 'italic', maxWidth: 160, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          “{a.availabilityComment}”
+        </span>
+      )}
     </button>
   );
 }
@@ -563,6 +568,7 @@ function CellEditor({
           <span>
             Now: <strong>{current.userName}</strong>{' '}
             <span style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>{AVAILABILITY_LOOK[current.availability ?? 'none'].label}</span>
+            {current.availabilityComment && <Note text={current.availabilityComment} />}
           </span>
           <button type="button" onClick={remove} disabled={busy} className="btn btn-secondary btn-sm">
             Remove
@@ -583,7 +589,10 @@ function CellEditor({
               <div style={groupTitle}>{title}</div>
               {list.map((c) => (
                 <CandidateButton key={c.userId} disabled={busy} onClick={() => assign(c.userId, c.name)} warn={key === 'unavailable'}>
-                  <span style={{ fontWeight: 600 }}>{c.name}</span>
+                  <span>
+                    <span style={{ fontWeight: 600 }}>{c.name}</span>
+                    {c.availabilityComment && <Note text={c.availabilityComment} />}
+                  </span>
                   <span style={{ fontSize: '0.78rem', color: 'var(--color-text-muted)' }}>
                     {c.alreadyUsedInOccurrence ? 'already serving that day · ' : ''}
                     {c.recentlyServedSameEvent ? 'served last time · ' : ''}
@@ -607,6 +616,10 @@ function CellEditor({
       </div>
     </Modal>
   );
+}
+
+function Note({ text }: { text: string }) {
+  return <span style={{ display: 'block', fontSize: '0.82rem', fontStyle: 'italic', overflowWrap: 'anywhere' }}>“{text}”</span>;
 }
 
 function statusOf(c: EligibleCandidate): 'available' | 'none' | 'unavailable' {

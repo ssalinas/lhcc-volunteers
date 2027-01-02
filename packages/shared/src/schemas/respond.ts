@@ -7,6 +7,7 @@ export const respondDateSchema = z.object({
   date: z.string().date(),
   eventNames: z.array(z.string()),
   status: availabilityStatusEnum.nullable(),
+  comment: z.string().nullable(),
 });
 export type RespondDate = z.infer<typeof respondDateSchema>;
 
@@ -39,6 +40,8 @@ export const availabilityGridSchema = z.object({
       name: z.string(),
       /** Only dates where one of the user's teams is needed. Missing key = not relevant to them. */
       statuses: z.record(z.string(), availabilityStatusEnum.nullable()),
+      /** Notes by date; only dates that have one. */
+      comments: z.record(z.string(), z.string()),
     }),
   ),
 });

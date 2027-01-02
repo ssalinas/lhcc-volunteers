@@ -39,6 +39,23 @@ export default function AdminAvailabilityGrid() {
         Only show people with unanswered dates ({missingCount})
       </label>
 
+      {data && data.users.some((u) => Object.keys(u.comments).length > 0) && (
+        <div className="card" style={{ marginBottom: '1rem' }}>
+          <h2 style={{ marginTop: 0, fontSize: '1rem' }}>Notes from volunteers</h2>
+          <ul style={{ margin: 0, paddingLeft: '1.2rem', fontSize: '0.9rem' }}>
+            {data.dates.flatMap((d) =>
+              data.users
+                .filter((u) => u.comments[d.date])
+                .map((u) => (
+                  <li key={`${u.userId}|${d.date}`}>
+                    <strong>{format(new Date(`${d.date}T12:00:00`), 'EEE, MMM d')}</strong> · {u.name}: “{u.comments[d.date]}”
+                  </li>
+                )),
+            )}
+          </ul>
+        </div>
+      )}
+
       {isLoading || !data ? (
         <p>Loading…</p>
       ) : data.dates.length === 0 ? (
@@ -80,7 +97,13 @@ export default function AdminAvailabilityGrid() {
                   {data.dates.map((d) => (
                     <td key={d.date} style={{ textAlign: 'center', padding: '0.35rem' }}>
                       {d.date in u.statuses ? (
-                        <EditableCell userId={u.userId} name={u.name} date={d.date} status={u.statuses[d.date] ?? null} />
+                        <EditableCell
+                          userId={u.userId}
+                          name={u.name}
+                          date={d.date}
+                          status={u.statuses[d.date] ?? null}
+                          note={u.comments[d.date]}
+                        />
                       ) : (
                         <span title="Not needed — none of their teams serve this date" style={{ color: 'var(--color-text-faint)' }}>
                           –
@@ -106,7 +129,19 @@ const NEXT: Record<'null' | AvailabilityStatus, AvailabilityStatus | null> = {
   unavailable: null,
 };
 
-function EditableCell({ userId, name, date, status }: { userId: string; name: string; date: string; status: AvailabilityStatus | null }) {
+function EditableCell({
+  userId,
+  name,
+  date,
+  status,
+  note,
+}: {
+  userId: string;
+  name: string;
+  date: string;
+  status: AvailabilityStatus | null;
+  note?: string;
+}) {
   const setForDate = useSetAvailabilityForDate(userId);
   const clearForDate = useClearAvailabilityForDate(userId);
   const toast = useToast();
@@ -115,7 +150,10 @@ function EditableCell({ userId, name, date, status }: { userId: string; name: st
   function cycle() {
     const next = NEXT[status ?? 'null'];
     const onError = () => toast(`Couldn't save ${name}'s answer`, { variant: 'error' });
-    if (next === null) clearForDate.mutate(date, { onError });
+    if (next === null) {
+      if (note && !confirm(`Clear ${name}'s answer? Their note “${note}” will be removed too.`)) return;
+      clearForDate.mutate(date, { onError });
+    }
     else setForDate.mutate({ date, status: next }, { onError });
   }
 
@@ -124,10 +162,16 @@ function EditableCell({ userId, name, date, status }: { userId: string; name: st
       type="button"
       onClick={cycle}
       disabled={pending}
-      aria-label={`${name}, ${date}: ${status ?? 'not answered'}. Click to change.`}
-      style={{ border: 'none', background: 'transparent', padding: 0, cursor: 'pointer', opacity: pending ? 0.5 : 1 }}
+      aria-label={`${name}, ${date}: ${status ?? 'not answered'}.${note ? ` Note: ${note}.` : ''} Click to change.`}
+      title={note ? `Note: “${note}”` : undefined}
+      style={{ position: 'relative',  border: 'none', background: 'transparent', padding: 0, cursor: 'pointer', opacity: pending ? 0.5 : 1 }}
     >
       <Cell status={status} />
+      {note && (
+        <span aria-hidden style={{ position: 'absolute', top: -6, right: -6, fontSize: '0.75rem' }}>
+          💬
+        </span>
+      )}
     </button>
   );
 }

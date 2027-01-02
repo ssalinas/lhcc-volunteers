@@ -10,6 +10,8 @@ export const scheduleGridAssignmentSchema = z.object({
   status: assignmentStatusEnum,
   /** The assignee's own answer for this date (Eastern date key) — null = hasn't answered. */
   availability: availabilityStatusEnum.nullable(),
+  /** The assignee's note for this date. */
+  availabilityComment: z.string().nullable(),
 });
 export type ScheduleGridAssignment = z.infer<typeof scheduleGridAssignmentSchema>;
 

@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { format } from 'date-fns';
 import type { AvailabilityStatus } from '@lhcc/shared';
-import { useRespondClearDate, useRespondPage, useRespondSetDate } from '../api/hooks.js';
+import { useRespondClearDate, useRespondPage, useRespondSetDate, useRespondSetComment } from '../api/hooks.js';
+import { AvailabilityNote } from '../components/AvailabilityNote.js';
 import { useToast } from '../components/Toast.js';
 import { TagList } from '../components/Tags.js';
 
@@ -27,6 +28,7 @@ export default function Respond() {
   const { data, isLoading, error } = useRespondPage(token);
   const setDate = useRespondSetDate(token);
   const clearDate = useRespondClearDate(token);
+  const setComment = useRespondSetComment(token);
   const toast = useToast();
   const [justConfirmed, setJustConfirmed] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -45,9 +47,10 @@ export default function Respond() {
     }
   }
 
-  function answer(date: string, status: AvailabilityStatus, current: AvailabilityStatus | null) {
+  function answer(date: string, status: AvailabilityStatus, current: AvailabilityStatus | null, note: string | null) {
     const onError = () => toast('Sorry, that didn’t save. Please try again.', { variant: 'error' });
     if (current === status) {
+      if (note && !confirm('Clear your answer? The note for this date will be removed too.')) return;
       clearDate.mutate(date, { onSuccess: () => toast('Answer cleared'), onError });
     } else {
       setDate.mutate({ date, status }, { onSuccess: () => toast('Saved ✓ Thank you!'), onError });
@@ -160,18 +163,27 @@ export default function Respond() {
                     <AnswerButton
                       active={d.status === 'available'}
                       color="var(--color-success)"
-                      onClick={() => answer(d.date, 'available', d.status)}
+                      onClick={() => answer(d.date, 'available', d.status, d.comment)}
                     >
                       ✓ I’m available
                     </AnswerButton>
                     <AnswerButton
                       active={d.status === 'unavailable'}
                       color="var(--color-danger)"
-                      onClick={() => answer(d.date, 'unavailable', d.status)}
+                      onClick={() => answer(d.date, 'unavailable', d.status, d.comment)}
                     >
                       ✗ Not available
                     </AnswerButton>
                   </div>
+                  {d.status !== null && (
+                    <div style={{ display: 'flex', flexDirection: 'column', marginTop: '0.6rem' }}>
+                      <AvailabilityNote
+                        dateLabel={dateLabel(d.date)}
+                        note={d.comment}
+                        onSave={(comment) => setComment.mutateAsync({ date: d.date, comment })}
+                      />
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
