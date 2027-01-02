@@ -106,13 +106,13 @@ frontend hook together.
   rejects (403) any session where `user.active === false` — this is the actual enforcement point
   for the Google sign-in approval gate described next; the frontend (`RequireAuth.tsx`) mirrors
   the same check to show a "pending approval" screen instead of a confusing error.
-- `auth/auth.ts` — `active` defaults to `true` (email/password accounts only ever get created by
-  an admin via `modules/users/routes.ts`, so that path is inherently pre-approved), **except**
-  a `databaseHooks.user.create.before` hook forces it to `false` when `context.path` starts with
-  `/callback/` — that's the endpoint template every OAuth provider callback matches (not the
-  resolved URL), so it only fires when Google sign-in auto-creates a brand-new account, not for
-  email/password sign-up/sign-in. This is what stops "sign in with Google" from handing out real
-  access to anyone with a Google account — new Google sign-ins land inactive until an admin checks
+- `auth/auth.ts` — there is no public sign-up. A `hooks.before` rejects (403) `/sign-up/email`
+  requests over HTTP; `createUser` and `db/seed.ts` still call `auth.api.signUpEmail`, which has no
+  `request` (so don't pass `asResponse`/`request` to those calls). `emailAndPassword.disableSignUp`
+  would block them too. `active` defaults to `true` for those server-side creations, and a
+  `databaseHooks.user.create.before` hook forces `false` for any account created while handling a
+  request (`context.request`), i.e. a first Google sign-in, whether by OAuth callback or by posting
+  an ID token to `/sign-in/social`. New Google sign-ins can do nothing until an admin checks
   "Active" for them on the Users page.
 - Passwordless sign-in: `auth/auth.ts` enables better-auth's `magicLink` plugin
   (`disableSignUp`, hashed tokens, 60-minute expiry) and sessions last 180 days — many volunteers
