@@ -189,9 +189,11 @@ export async function sendScheduleNotifications(occurrenceIds: string[], sentByU
 
   for (const [address, people] of groupByAddress([...recipients.values()], (r) => r)) {
     await sendMail({ to: address, ...(await renderScheduleEmail(address, people)) });
+    // One row per volunteer: a child with their own address is reached twice.
     await db
       .insert(scheduleNotificationRecipients)
-      .values(people.map((p) => ({ id: newId(), batchId, userId: p.userId, email: address })));
+      .values(people.map((p) => ({ id: newId(), batchId, userId: p.userId, email: address })))
+      .onConflictDoNothing();
   }
 
   return { batchId, recipientCount: recipients.size, occurrenceCount: occurrenceIds.length };
